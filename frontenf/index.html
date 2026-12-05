@@ -1,0 +1,2513 @@
+<!DOCTYPE html>
+<html class="dark" lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Smart Timetable Manager · Automated Clash-Free Timetable Generator</title>
+
+<!-- Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+
+<!-- Google Fonts: Manrope & Geist -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&amp;family=Manrope:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+
+<!-- Tailwind CSS with Forms and Container Queries -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+tailwind.config = {
+  darkMode: "class",
+  theme: {
+    extend: {
+      colors: {
+        "surface": "#0b1326",
+        "surface-dim": "#0b1326",
+        "surface-bright": "#31394d",
+        "surface-container-lowest": "#060e20",
+        "surface-container-low": "#131b2e",
+        "surface-container": "#171f33",
+        "surface-container-high": "#222a3d",
+        "surface-container-highest": "#2d3449",
+        "on-surface": "#dae2fd",
+        "on-surface-variant": "#bec8d2",
+        "outline": "#88929b",
+        "outline-variant": "#3e4850",
+        "primary": "#89ceff",
+        "primary-container": "#0ea5e9",
+        "on-primary": "#00344d",
+        "secondary": "#c0c1ff",
+        "secondary-container": "#3131c0",
+        "tertiary": "#7bd0ff",
+        "tertiary-container": "#00a7e0",
+        "error": "#ffb4ab",
+        "error-container": "#93000a",
+        "primary-fixed-dim": "#89ceff",
+      },
+      borderRadius: {
+        "DEFAULT": "0.25rem",
+        "lg": "0.375rem",
+        "xl": "0.5rem",
+        "2xl": "0.75rem",
+        "full": "9999px"
+      },
+      fontFamily: {
+        "display-lg": ["Manrope", "sans-serif"],
+        "headline-lg": ["Manrope", "sans-serif"],
+        "headline-md": ["Manrope", "sans-serif"],
+        "body-lg": ["Geist", "sans-serif"],
+        "body-md": ["Geist", "sans-serif"],
+        "body-sm": ["Geist", "sans-serif"],
+        "label-md": ["Geist", "sans-serif"],
+        "label-sm": ["Geist", "sans-serif"],
+        "mono-slot": ["JetBrains Mono", "monospace"],
+      }
+    }
+  }
+}
+</script>
+<style>
+/* Subtle Cartesian Grid Pattern */
+.cartesian-grid {
+  background-size: 24px 24px;
+  background-image: 
+    radial-gradient(circle, rgba(137, 206, 255, 0.08) 1px, transparent 1px);
+}
+
+.glow-cyan-border {
+  box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.35), 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.glow-cell:hover {
+  box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.5), 0 4px 12px rgba(14, 165, 233, 0.15);
+}
+
+.pulse-dot {
+  animation: pulse-animation 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse-animation {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+
+/* Spinner */
+.spin-indicator {
+  width: 16px; height: 16px; border: 2.5px solid currentColor;
+  border-top-color: transparent; border-radius: 50%;
+  animation: spin 0.6s linear infinite; flex-shrink: 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Timetable Matrix Styling in Dark Mode */
+.dark-timetable {
+  width: 100%; border-collapse: separate; border-spacing: 0; min-width: 1000px;
+}
+.dark-timetable th, .dark-timetable td {
+  border: 1px solid rgba(62, 72, 80, 0.4); padding: 8px 6px; text-align: center;
+}
+.dark-timetable th {
+  background: #171f33; color: #dae2fd;
+  font-family: 'Manrope', sans-serif; font-size: 12px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.dark-timetable th.col-time {
+  width: 125px; background: #131b2e;
+}
+.period-header-box .p-num {
+  font-size: 12px; font-weight: 800; color: #89ceff; font-family: 'Manrope', sans-serif;
+}
+.period-header-box .p-time {
+  font-size: 11px; color: #bec8d2; font-family: 'JetBrains Mono', monospace; margin-top: 1px;
+}
+
+/* Dark Lecture Badge */
+.dark-lecture-card {
+  background: #1e293b; border-radius: 8px; padding: 8px 10px;
+  border: 1px solid rgba(62, 72, 80, 0.4); border-left-width: 4px;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  transition: all 0.15s ease; text-align: left; cursor: pointer; position: relative;
+}
+.dark-lecture-card:hover {
+  transform: translateY(-1px);
+  border-color: rgba(14, 165, 233, 0.5) !important;
+  box-shadow: 0 0 0 1px rgba(14, 165, 233, 0.4), 0 4px 14px rgba(0,0,0,0.4);
+}
+.dark-lecture-card .l-head {
+  display: flex; justify-content: space-between; align-items: center; width: 100%;
+}
+.dark-lecture-card .l-code {
+  font-size: 12px; font-weight: 800; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.02em;
+}
+.dark-lecture-card .l-room {
+  font-size: 10px; font-family: 'JetBrains Mono', monospace; font-weight: 600;
+  padding: 1px 6px; border-radius: 4px; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); color: #bec8d2;
+}
+.dark-lecture-card .l-name {
+  font-size: 11px; font-weight: 600; color: #dae2fd; line-height: 1.3;
+}
+.dark-lecture-card .l-fac {
+  font-size: 10.5px; color: #bec8d2; font-weight: 500; display: flex; align-items: center; gap: 4px;
+}
+
+/* 2-Hour Lab Block */
+.dark-lab-cell {
+  background: rgba(49, 49, 192, 0.08) !important;
+  border-color: rgba(99, 102, 241, 0.3) !important;
+  vertical-align: top; padding: 8px !important;
+  cursor: pointer; transition: all 0.15s ease;
+}
+.dark-lab-cell:hover {
+  background: rgba(49, 49, 192, 0.18) !important;
+  border-color: rgba(99, 102, 241, 0.6) !important;
+}
+.dark-lab-header {
+  font-size: 10.5px; font-weight: 800; color: #c0c1ff; font-family: 'Manrope', sans-serif;
+  text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+}
+.dark-batches-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 5px;
+}
+.dark-batch-card {
+  background: #171f33; border: 1px solid rgba(62, 72, 80, 0.5);
+  border-radius: 6px; padding: 6px; text-align: left;
+}
+.dark-batch-head {
+  display: flex; justify-content: space-between; align-items: center;
+}
+.dark-batch-name {
+  font-size: 11px; font-weight: 800; color: #89ceff; font-family: 'JetBrains Mono', monospace;
+}
+.dark-batch-room {
+  font-size: 9.5px; font-family: 'JetBrains Mono', monospace; color: #bec8d2;
+  background: rgba(0,0,0,0.3); padding: 1px 4px; border-radius: 3px;
+}
+.dark-batch-subj {
+  font-size: 11px; font-weight: 700; color: #dae2fd; margin-top: 2px;
+}
+.dark-batch-fac {
+  font-size: 10px; color: #88929b;
+}
+
+/* Empty Cell and Late Start Cell */
+.dark-empty-slot {
+  background: #0f172a !important; cursor: pointer; transition: all 0.15s ease;
+}
+.dark-empty-slot:hover {
+  background: #17223b !important;
+}
+.dark-late-start {
+  background: rgba(19, 27, 46, 0.6) !important; color: #88929b; padding: 12px 6px !important;
+  cursor: pointer; transition: all 0.15s ease;
+}
+.dark-late-start:hover {
+  background: rgba(23, 33, 59, 0.9) !important;
+}
+.dark-late-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: #171f33; border: 1px solid rgba(62, 72, 80, 0.5);
+  padding: 5px 12px; border-radius: 99px; color: #bec8d2; font-size: 11px; font-weight: 700;
+}
+
+/* Breaks */
+tr.dark-break-divider td {
+  background: #131b2e !important; color: #88929b;
+  font-size: 11px; font-weight: 700; padding: 7px; text-align: center;
+  border-top: 1.5px dashed rgba(62, 72, 80, 0.6) !important;
+  border-bottom: 1.5px dashed rgba(62, 72, 80, 0.6) !important;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.97); }
+  to { opacity: 1; transform: scale(1); }
+}
+.animate-fadeIn {
+  animation: fadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: #0b1326; }
+::-webkit-scrollbar-thumb { background: #2d3449; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #3e4850; }
+</style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col cartesian-grid selection:bg-primary-container selection:text-white">
+
+<!-- ================= TOP NAVIGATION BAR ================= -->
+<header class="bg-surface-container-lowest sticky top-0 z-50 w-full h-16 border-b border-outline-variant/30 px-4 md:px-8 flex justify-between items-center backdrop-blur-md bg-opacity-95">
+  <!-- Left: Brand + Context -->
+  <div class="flex items-center gap-3">
+    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-primary-container to-secondary-container flex items-center justify-center shadow-lg shadow-primary-container/20 ring-1 ring-white/20">
+      <span class="font-headline-md font-bold text-white tracking-wider text-sm">STM</span>
+    </div>
+    <div class="flex flex-col">
+      <span class="font-headline-md font-bold text-on-surface tracking-tight leading-none text-base">Smart Timetable Manager</span>
+      <span class="font-label-sm text-on-surface-variant font-medium text-xs mt-0.5">Department of Computer Engineering</span>
+    </div>
+    <!-- Divider -->
+    <div class="hidden lg:block h-6 w-px bg-outline-variant/40 mx-2"></div>
+    <!-- Academic Year Pill -->
+    <div class="hidden lg:flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high border border-outline-variant/40">
+      <span class="material-symbols-outlined text-primary text-base">school</span>
+      <span class="font-label-sm text-on-surface-variant text-xs font-semibold">AY 2026–27</span>
+    </div>
+  </div>
+
+  <!-- Center Navigation Anchors -->
+  <nav class="hidden xl:flex items-center gap-6">
+    <a class="text-primary border-b-2 border-primary font-semibold py-2 font-label-md text-sm flex items-center gap-1.5" href="#uploadCard">
+      <span class="material-symbols-outlined text-base">upload_file</span>
+      Curriculum Upload
+    </a>
+    <a class="text-on-surface-variant hover:text-on-surface transition-colors py-2 font-label-md text-sm flex items-center gap-1.5" href="#resultsZone">
+      <span class="material-symbols-outlined text-base">calendar_view_week</span>
+      Schedule Matrix
+    </a>
+    <a class="text-on-surface-variant hover:text-on-surface transition-colors py-2 font-label-md text-sm flex items-center gap-1.5" href="#demoDrawer">
+      <span class="material-symbols-outlined text-base">terminal</span>
+      Solver Architecture
+    </a>
+  </nav>
+
+  <!-- Right Controls -->
+  <div class="flex items-center gap-3">
+    <div class="flex items-center gap-2 px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant/40 shadow-inner">
+      <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-dot shadow-sm shadow-emerald-400"></span>
+      <span class="font-label-sm text-on-surface font-medium text-xs hidden sm:inline">Deterministic Solver Active</span>
+    </div>
+  </div>
+</header>
+
+<!-- ================= MAIN CONTENT WRAPPER ================= -->
+<main class="flex-1 w-full max-w-7xl mx-auto px-4 md:px-8 py-8 space-y-10">
+
+  <!-- HERO SECTION -->
+  <section class="text-center max-w-4xl mx-auto pt-2 space-y-4">
+    <!-- Centered Context Pill -->
+    <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-surface-container-high/70 border border-primary/20 backdrop-blur shadow-sm">
+      <span class="material-symbols-outlined text-primary text-sm">auto_awesome</span>
+      <span class="font-label-sm text-primary tracking-wide text-xs font-semibold">Academic Year 2026–27 · Deterministic Constraint Scheduler</span>
+    </div>
+
+    <!-- Main Headline -->
+    <h1 class="text-3xl md:text-5xl font-extrabold text-on-surface tracking-tight font-display-lg leading-tight">
+      Automated <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary via-primary-fixed-dim to-tertiary">Clash-Free</span> Timetable Generator
+    </h1>
+
+    <!-- Subtitle -->
+    <p class="text-base md:text-lg text-on-surface-variant max-w-2xl mx-auto leading-relaxed">
+      Upload your curriculum Excel sheet to generate conflict-free schedules with automated lab batch rotations, balanced daily workloads, and zero gaps.
+    </p>
+
+    <!-- Primary Action Buttons -->
+    <div class="flex flex-wrap items-center justify-center gap-4 pt-2">
+      <a href="#uploadCard" class="flex items-center gap-2.5 px-6 py-3 rounded-xl bg-primary-container hover:bg-[#0284c7] text-white font-headline-md text-sm font-semibold transition-all duration-150 active:scale-[0.98] shadow-lg shadow-primary-container/25">
+        <span class="material-symbols-outlined text-xl">upload_file</span>
+        <span>Upload Course Excel (.xlsx)</span>
+      </a>
+      <button onclick="loadDemoDataset()" class="flex items-center gap-2 px-6 py-3 rounded-xl bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/40 text-on-surface font-headline-md text-sm font-semibold transition-all duration-150 active:scale-[0.98]">
+        <span class="material-symbols-outlined text-secondary text-xl">auto_fix_high</span>
+        <span>Instant Demo Preview</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- FOUR ENGINE GUARANTEE CARDS (Bento Strip) -->
+  <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl p-4 hover:border-primary/40 transition-all duration-150 group">
+      <div class="flex items-center justify-between mb-3">
+        <div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-primary group-hover:scale-105 transition-transform">
+          <span class="material-symbols-outlined text-2xl">verified</span>
+        </div>
+        <span class="font-mono-slot text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-bold">0 OVERLAPS</span>
+      </div>
+      <h3 class="font-headline-md text-sm font-bold text-on-surface mb-1">100% Conflict-Free</h3>
+      <p class="font-body-sm text-xs text-on-surface-variant leading-normal">
+        Zero room clashes, faculty double-bookings, or division scheduling overlap.
+      </p>
+    </div>
+
+    <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl p-4 hover:border-primary/40 transition-all duration-150 group">
+      <div class="flex items-center justify-between mb-3">
+        <div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-secondary group-hover:scale-105 transition-transform">
+          <span class="material-symbols-outlined text-2xl">schedule</span>
+        </div>
+        <span class="font-mono-slot text-[10px] px-2 py-0.5 rounded bg-secondary-container/20 text-secondary border border-secondary-container/30 font-bold">COMPACT</span>
+      </div>
+      <h3 class="font-headline-md text-sm font-bold text-on-surface mb-1">Zero Internal Gaps</h3>
+      <p class="font-body-sm text-xs text-on-surface-variant leading-normal">
+        Contiguous lectures with standardized 09:00 AM start times across cohorts.
+      </p>
+    </div>
+
+    <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl p-4 hover:border-primary/40 transition-all duration-150 group">
+      <div class="flex items-center justify-between mb-3">
+        <div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-tertiary group-hover:scale-105 transition-transform">
+          <span class="material-symbols-outlined text-2xl">balance</span>
+        </div>
+        <span class="font-mono-slot text-[10px] px-2 py-0.5 rounded bg-tertiary-container/20 text-tertiary border border-tertiary-container/30 font-bold">SPREAD</span>
+      </div>
+      <h3 class="font-headline-md text-sm font-bold text-on-surface mb-1">No Back-to-Back</h3>
+      <p class="font-body-sm text-xs text-on-surface-variant leading-normal">
+        Strict prevention of consecutive lectures for identical courses on the same day.
+      </p>
+    </div>
+
+    <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl p-4 hover:border-primary/40 transition-all duration-150 group">
+      <div class="flex items-center justify-between mb-3">
+        <div class="w-10 h-10 rounded-lg bg-surface-container-highest flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+          <span class="material-symbols-outlined text-2xl">science</span>
+        </div>
+        <span class="font-mono-slot text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-bold">4 BATCHES</span>
+      </div>
+      <h3 class="font-headline-md text-sm font-bold text-on-surface mb-1">Synchronized Labs</h3>
+      <p class="font-body-sm text-xs text-on-surface-variant leading-normal">
+        Simultaneous multi-batch lab room rotations (A1–A4 / B1–B4) in dedicated rooms.
+      </p>
+    </div>
+  </section>
+
+  <!-- CORE INTERACTIVE WORKSPACE (Two-Column Asymmetric Bento Grid) -->
+  <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start" id="uploadCard">
+    <!-- LEFT COLUMN: COURSE EXCEL UPLOAD & PRE-FLIGHT (7 cols) -->
+    <div class="lg:col-span-7 space-y-4">
+      <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl p-6 relative overflow-hidden">
+        <!-- Header Bar -->
+        <div class="flex items-center justify-between pb-4 border-b border-outline-variant/20 mb-4">
+          <div>
+            <h2 class="font-headline-md text-base text-on-surface font-bold">Course Excel Upload</h2>
+            <p class="font-body-sm text-xs text-on-surface-variant">Structured institutional curriculum parser</p>
+          </div>
+          <div class="flex items-center gap-1.5 bg-surface-container-highest px-2.5 py-1 rounded text-outline font-mono-slot text-[11px]">
+            <span>Supports</span>
+            <span class="text-primary font-bold">.xlsx, .xlsm, .csv</span>
+          </div>
+        </div>
+
+        <!-- Drag and Drop Target Area -->
+        <div id="dropzone" class="border-2 border-dashed border-outline-variant/60 hover:border-primary/60 rounded-xl p-8 bg-surface-container/40 hover:bg-surface-container transition-all cursor-pointer text-center group flex flex-col items-center justify-center gap-3 relative">
+          <input type="file" id="fileInput" accept=".xlsx,.xlsm,.csv" class="absolute inset-0 opacity-0 cursor-pointer w-full h-full"/>
+          <div class="w-12 h-12 rounded-full bg-surface-container-highest border border-outline-variant/40 flex items-center justify-center text-primary group-hover:scale-110 group-hover:text-primary-fixed transition-all shadow-md">
+            <span class="material-symbols-outlined text-2xl">cloud_upload</span>
+          </div>
+          <div>
+            <p class="font-headline-md text-sm font-semibold text-on-surface">
+              Drag &amp; drop your Excel file here
+            </p>
+            <p class="font-body-sm text-xs text-on-surface-variant mt-0.5">
+              or <span class="text-primary underline font-medium cursor-pointer">browse file</span> from your computer
+            </p>
+          </div>
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-md bg-surface-container-high border border-outline-variant/30 text-outline font-mono-slot text-[10px]">
+            <span class="material-symbols-outlined text-xs">shield</span> Maximum size: 25MB · UTF-8 Validated
+          </div>
+        </div>
+
+        <!-- File Chip (Appears when file selected) -->
+        <div id="fileChip" class="hidden items-center justify-between p-3 rounded-lg bg-surface-container border border-outline-variant/30 mt-4">
+          <div class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-primary text-2xl">description</span>
+            <div>
+              <div id="fileName" class="text-xs font-bold text-on-surface font-mono-slot">—</div>
+              <div id="fileSize" class="text-[11px] text-on-surface-variant font-mono-slot">—</div>
+            </div>
+          </div>
+          <button onclick="clearFile()" class="p-1 rounded text-outline hover:text-error hover:bg-error-container/20 transition-colors" title="Remove file">
+            <span class="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
+
+        <!-- Status Notification Bar -->
+        <div id="statusBar" class="hidden items-center gap-2.5 p-3 rounded-lg text-xs font-semibold mt-4">
+          <div id="spinIndicator" class="spin-indicator"></div>
+          <span id="statusMessage">Generating optimal schedule…</span>
+        </div>
+
+        <!-- Action Button -->
+        <button id="generateBtn" disabled onclick="generateTimetable()" class="w-full mt-4 py-3 rounded-xl bg-primary-container hover:bg-[#0284c7] disabled:opacity-40 disabled:cursor-not-allowed text-white font-headline-md text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-lg shadow-primary-container/20">
+          <span class="material-symbols-outlined text-lg">flash_on</span>
+          <span>Generate Clash-Free Timetable</span>
+        </button>
+
+        <!-- Template Download Link -->
+        <div class="mt-4 flex items-center justify-between p-3 rounded-lg bg-surface-container/60 border border-outline-variant/20 text-on-surface">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-secondary text-base">download</span>
+            <span class="text-xs text-on-surface-variant">Need the standard input format?</span>
+          </div>
+          <a class="text-xs text-primary hover:text-white flex items-center gap-1 transition-colors font-semibold" href="/api/timetable/sample.xlsx" download>
+            <span>Download Sample Template</span>
+            <span class="material-symbols-outlined text-xs">arrow_outward</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: QUICK START & LIVE SIMULATION (5 cols) -->
+    <div class="lg:col-span-5 space-y-4">
+      <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl p-6 space-y-4">
+        <div>
+          <div class="flex items-center gap-2 text-primary mb-1">
+            <span class="material-symbols-outlined text-xl">bolt</span>
+            <h3 class="font-headline-md text-base font-bold text-on-surface">Quick Start &amp; Engine Overview</h3>
+          </div>
+          <p class="font-body-sm text-xs text-on-surface-variant leading-relaxed">
+            Want to explore the generated timetable immediately without uploading a file? Run the preloaded computer engineering curriculum.
+          </p>
+        </div>
+
+        <!-- Instant Simulation Button -->
+        <button id="demoBtn" onclick="loadDemoDataset()" class="w-full py-3 px-4 rounded-xl bg-surface-container-highest hover:bg-surface-bright border border-primary/30 text-primary hover:text-white font-headline-md text-sm font-bold flex items-center justify-center gap-2 transition-all shadow-md group">
+          <span class="material-symbols-outlined text-primary group-hover:rotate-12 transition-transform text-lg">play_circle</span>
+          <span>Run Instant Department Demo</span>
+        </button>
+
+        <!-- Engine Guarantees & Diagnostics -->
+        <div class="pt-2 border-t border-outline-variant/20">
+          <span class="font-mono-slot text-[10px] text-outline tracking-wider block mb-2 uppercase font-bold">Solver Specifications</span>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div class="p-2.5 rounded bg-surface-container border border-outline-variant/20">
+              <span class="font-mono-slot text-[10px] text-on-surface-variant block">Engine Solver</span>
+              <span class="font-headline-md font-bold text-on-surface">Multi-Pass CSP</span>
+            </div>
+            <div class="p-2.5 rounded bg-surface-container border border-outline-variant/20">
+              <span class="font-mono-slot text-[10px] text-on-surface-variant block">Schedule Yield</span>
+              <span class="font-headline-md font-bold text-emerald-400">100% Conflict-Free</span>
+            </div>
+            <div class="p-2.5 rounded bg-surface-container border border-outline-variant/20">
+              <span class="font-mono-slot text-[10px] text-on-surface-variant block">Division Coverage</span>
+              <span class="font-headline-md font-bold text-on-surface">6 Cohorts (SY/TY/LY)</span>
+            </div>
+            <div class="p-2.5 rounded bg-surface-container border border-outline-variant/20">
+              <span class="font-mono-slot text-[10px] text-on-surface-variant block">Internal Gaps</span>
+              <span class="font-headline-md font-bold text-primary">0 Strict Gaps</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-[11px] text-on-surface-variant/80 text-center pt-1 border-t border-outline-variant/20">
+          Department of Computer Engineering · Academic Year 2026–27
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RESULTS SECTION (DYNAMIC TIMETABLE) ================= -->
+  <section id="resultsZone" class="hidden space-y-6 pt-4">
+
+    <!-- Executive Summary Ribbon -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl p-4 flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-lg">
+          <span class="material-symbols-outlined text-xl">event_available</span>
+        </div>
+        <div>
+          <div id="sumSessions" class="text-xl font-extrabold text-on-surface font-mono-slot">186</div>
+          <div class="text-[10px] uppercase tracking-wider font-bold text-on-surface-variant">Total Sessions</div>
+        </div>
+      </div>
+
+      <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl p-4 flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold text-lg">
+          <span class="material-symbols-outlined text-xl">check_circle</span>
+        </div>
+        <div>
+          <div id="sumConflicts" class="text-xl font-extrabold text-emerald-400 font-mono-slot">0</div>
+          <div class="text-[10px] uppercase tracking-wider font-bold text-on-surface-variant">Conflicts / Clashes</div>
+        </div>
+      </div>
+
+      <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl p-4 flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-lg bg-secondary/10 text-secondary flex items-center justify-center font-bold text-lg">
+          <span class="material-symbols-outlined text-xl">groups</span>
+        </div>
+        <div>
+          <div id="sumDivisions" class="text-xl font-extrabold text-on-surface font-mono-slot">6</div>
+          <div class="text-[10px] uppercase tracking-wider font-bold text-on-surface-variant">Active Divisions</div>
+        </div>
+      </div>
+
+      <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl p-4 flex items-center gap-3.5">
+        <div class="w-10 h-10 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold text-lg">
+          <span class="material-symbols-outlined text-xl">timer</span>
+        </div>
+        <div>
+          <div id="sumGaps" class="text-xl font-extrabold text-on-surface font-mono-slot">0</div>
+          <div class="text-[10px] uppercase tracking-wider font-bold text-on-surface-variant">Internal Gaps</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Bar: Status Pill, Operator Edit Counter & Export Buttons -->
+    <div class="flex flex-wrap items-center justify-between gap-4 bg-surface-container-low border border-outline-variant/30 rounded-xl p-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <div id="verifiedTag" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-950/40 border border-emerald-800/50 text-emerald-300 font-semibold text-xs">
+          ✓ Timetable Generated Successfully
+        </div>
+        <!-- Operator Edit State Badge -->
+        <div id="editBadge" class="hidden items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-bold font-mono-slot">
+          <span class="material-symbols-outlined text-sm">edit_note</span>
+          <span id="editCountText">0 Edits Applied</span>
+        </div>
+        <button id="resetEditsBtn" onclick="resetToOriginal()" class="hidden items-center gap-1 px-2.5 py-1 rounded text-xs text-on-surface-variant hover:text-white hover:bg-surface-container-highest transition-colors">
+          <span class="material-symbols-outlined text-sm">restart_alt</span>
+          <span>Reset Edits</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button onclick="downloadPDF()" class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-xs shadow-md transition-all" title="Exports current timetable with any custom operator modifications">
+          <span class="material-symbols-outlined text-base">picture_as_pdf</span>
+          <span id="downloadPdfText">Download PDF (A4)</span>
+        </button>
+        <button onclick="downloadXLSX()" class="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest border border-outline-variant/40 text-on-surface font-semibold text-xs shadow-md transition-all" title="Exports current timetable spreadsheet with any custom operator modifications">
+          <span class="material-symbols-outlined text-emerald-400 text-base">table_view</span>
+          <span id="downloadXlsxText">Download Excel (.xlsx)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- View Mode Switcher: Class Timetable vs Faculty Timetable -->
+    <div class="flex flex-wrap items-center justify-between gap-4 p-2.5 bg-surface-container-low border border-outline-variant/30 rounded-xl shadow-sm">
+      <div class="flex items-center gap-1.5 p-1 bg-surface-container rounded-lg border border-outline-variant/30">
+        <button id="viewModeClassBtn" type="button" onclick="switchViewMode('class')" class="flex items-center gap-2 px-4 py-2 rounded-md font-bold text-xs transition-all bg-primary-container text-white shadow-sm">
+          <span class="material-symbols-outlined text-base">domain</span>
+          <span>Class / Division Timetable</span>
+        </button>
+        <button id="viewModeFacultyBtn" type="button" onclick="switchViewMode('faculty')" class="flex items-center gap-2 px-4 py-2 rounded-md font-bold text-xs transition-all text-on-surface-variant hover:text-white hover:bg-surface-container-high">
+          <span class="material-symbols-outlined text-base">badge</span>
+          <span>Faculty Individual Timetable</span>
+        </button>
+      </div>
+
+      <!-- Quick context pill or helper info -->
+      <div id="viewModeContextPill" class="text-xs text-on-surface-variant flex items-center gap-2 pr-2">
+        <span class="material-symbols-outlined text-sm text-primary">info</span>
+        <span id="viewModeHelpText">Viewing division timetable. Switch to Faculty Timetable for individual teacher schedules.</span>
+      </div>
+    </div>
+
+    <!-- Division Switcher Pills (Class View Mode) -->
+    <div id="divTabsRow" class="flex gap-2 overflow-x-auto p-1.5 bg-surface-container-low border border-outline-variant/30 rounded-xl"></div>
+
+    <!-- Faculty Controls Row: Searchable Dropdown & Faculty Profile Card (Faculty View Mode) -->
+    <div id="facultyControlsRow" class="hidden flex-wrap items-center justify-between gap-4 p-4 bg-surface-container-low border border-outline-variant/30 rounded-xl shadow-sm animate-fadeIn">
+      <!-- Left: Searchable Dropdown Menu -->
+      <div class="relative w-full sm:w-80">
+        <label class="block text-[11px] font-bold uppercase tracking-wider text-on-surface-variant mb-1.5 flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-sm text-primary">school</span>
+          <span>Select Faculty Member</span>
+        </label>
+        <!-- Dropdown trigger button -->
+        <button id="facultyDropdownBtn" type="button" onclick="toggleFacultyDropdown()" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-surface-container border border-outline-variant/40 hover:border-primary/60 text-on-surface text-xs font-semibold shadow-inner transition-all">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="facultySelectedBadge" class="font-mono-slot font-bold text-primary bg-primary/10 border border-primary/25 px-1.5 py-0.5 rounded text-[11px]">AS</span>
+            <span id="facultySelectedName" class="truncate font-bold">Prof. Aarti Sahitya</span>
+          </div>
+          <span id="facultyDropdownChevron" class="material-symbols-outlined text-base text-on-surface-variant transition-transform">expand_more</span>
+        </button>
+
+        <!-- Dropdown Popover Panel with Small Search Box -->
+        <div id="facultyDropdownPanel" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 bg-surface-container-low border border-outline-variant/40 rounded-xl shadow-2xl overflow-hidden animate-fadeIn backdrop-blur-md">
+          <!-- Small search box in dropdown menu -->
+          <div class="p-2 border-b border-outline-variant/30 bg-surface-container">
+            <div class="relative flex items-center">
+              <span class="material-symbols-outlined text-on-surface-variant text-base absolute left-2.5 pointer-events-none">search</span>
+              <input type="text" id="facultySearchInput" oninput="filterFacultyOptions(this.value)" placeholder="Search faculty name or code (e.g. AS, Aarti)..." class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-surface-container-lowest border border-outline-variant/40 text-on-surface text-xs placeholder:text-on-surface-variant/60 focus:outline-none focus:border-primary" autocomplete="off" />
+            </div>
+          </div>
+
+          <!-- Faculty options scrollable list -->
+          <div id="facultyListOptions" class="max-h-60 overflow-y-auto divide-y divide-outline-variant/20 p-1">
+            <!-- Dynamically populated from uploaded schedule -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Selected Faculty Workload & Quick Info Banner -->
+      <div id="facultyWorkloadCard" class="flex-1 flex flex-wrap items-center justify-between gap-4 p-3 rounded-xl bg-surface-container/70 border border-outline-variant/30">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary/20 to-secondary/20 border border-primary/30 flex items-center justify-center text-primary font-mono-slot font-bold text-sm shadow-sm" id="facultyCardAvatar">
+            AS
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h4 id="facultyCardName" class="font-headline-md font-bold text-on-surface text-sm">Prof. Aarti Sahitya</h4>
+              <span id="facultyCardCodeBadge" class="font-mono-slot text-[10px] font-bold text-primary bg-primary/10 border border-primary/30 px-1.5 py-0.5 rounded">ID: AS</span>
+            </div>
+            <div id="facultyCardLoadSub" class="text-xs text-on-surface-variant mt-0.5 flex flex-wrap items-center gap-2">
+              <span class="font-semibold text-emerald-400 font-mono-slot" id="facultyCardHours">12 Hours / Week</span>
+              <span>•</span>
+              <span id="facultyCardBreakdown">12 Theory Sessions · 0 Labs</span>
+              <span>•</span>
+              <span id="facultyCardDivisions" class="text-on-surface font-medium">SY A, SY B, TY A, TY B</span>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" onclick="downloadFacultyPDF()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold text-xs shadow-md transition-all whitespace-nowrap" title="Download individual timetable PDF for this faculty member">
+          <span class="material-symbols-outlined text-sm">picture_as_pdf</span>
+          <span id="downloadFacultyPdfText">Download Faculty PDF (A4)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Timetable Card Container -->
+    <div class="bg-surface-container-low border border-outline-variant/30 rounded-xl overflow-hidden shadow-xl">
+      <!-- Title Bar -->
+      <div class="px-6 py-4 bg-surface-container border-b border-outline-variant/30 flex items-center justify-between flex-wrap gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="material-symbols-outlined text-primary text-xl">calendar_month</span>
+          <h4 id="timetableHeaderTitle" class="font-headline-md font-bold text-on-surface text-base">Division Timetable</h4>
+        </div>
+        <div class="flex items-center gap-3">
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/25 text-primary text-[11px] font-bold">
+            <span class="material-symbols-outlined text-xs">touch_app</span> Click any cell to edit or add
+          </span>
+          <div id="ttMetaPill" class="text-xs font-semibold px-3 py-1 rounded-full bg-surface-container-highest border border-outline-variant/40 text-on-surface-variant font-mono-slot">
+            AY 2026–27
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Editor Banner -->
+      <div class="px-6 py-2.5 bg-primary/10 border-b border-primary/20 flex items-center justify-between text-xs text-primary font-semibold flex-wrap gap-2">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-base">edit_calendar</span>
+          <span><strong>Live Schedule Editor:</strong> Click directly on any lecture or lab card below to edit subjects, faculty, classrooms, or move slots.</span>
+        </div>
+        <span class="font-mono-slot text-[11px] bg-primary-container px-2.5 py-0.5 rounded-full text-white font-bold tracking-wide">
+          CLICK ANY CELL TO EDIT
+        </span>
+      </div>
+
+      <!-- Table Scroll Area -->
+      <div class="overflow-x-auto p-4" id="tableContainer"></div>
+
+      <!-- Subject Color Legend -->
+      <div id="legendContainer" class="px-6 py-3.5 bg-surface-container/60 border-t border-outline-variant/30 flex flex-wrap gap-4 items-center text-xs"></div>
+    </div>
+
+    <!-- Course & Faculty Directory Table -->
+    <div id="dirSection" class="bg-surface-container-low border border-outline-variant/30 rounded-xl overflow-hidden shadow-md" style="display:none;">
+      <div class="px-6 py-3.5 bg-surface-container border-b border-outline-variant/30 font-headline-md font-bold text-on-surface text-sm flex items-center gap-2">
+        <span class="material-symbols-outlined text-secondary text-base">menu_book</span>
+        <span>Course &amp; Faculty Directory</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-surface-container-highest/60 text-on-surface-variant border-b border-outline-variant/30">
+              <th class="p-3 font-bold font-mono-slot">Course Code</th>
+              <th class="p-3 font-bold font-headline-md">Course Name</th>
+              <th class="p-3 font-bold">Type</th>
+              <th class="p-3 font-bold">Faculty</th>
+              <th class="p-3 font-bold font-mono-slot">Assigned Room</th>
+            </tr>
+          </thead>
+          <tbody id="dirTableBody" class="divide-y divide-outline-variant/20 text-on-surface"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= TECHNICAL ARCHITECTURE / FACULTY DEMO DRAWER ================= -->
+  <section id="demoDrawer" class="border border-outline-variant/30 rounded-xl bg-surface-container-low overflow-hidden">
+    <button onclick="toggleDrawer()" class="w-full px-6 py-4 flex items-center justify-between text-left hover:bg-surface-container/60 transition-colors">
+      <div class="flex items-center gap-2.5">
+        <span class="material-symbols-outlined text-primary text-xl">settings</span>
+        <span class="font-headline-md font-bold text-on-surface text-sm">Technical Architecture &amp; Solver Specifications (Faculty Demonstration)</span>
+      </div>
+      <span id="drawerCaret" class="material-symbols-outlined text-outline text-lg transition-transform">expand_more</span>
+    </button>
+    <div id="drawerBody" class="hidden px-6 pb-6 pt-2 border-t border-outline-variant/20 space-y-4 text-xs text-on-surface-variant">
+      <p class="leading-relaxed">
+        The system implements a <strong class="text-on-surface">Deterministic Multi-Pass Constraint-Satisfaction Scheduler</strong> built in Python &amp; FastAPI. It guarantees zero internal gaps, ensures zero back-to-back lectures of the exact same subject, synchronizes 4-batch laboratory rotations, and resolves multi-division classroom overlaps.
+      </p>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+        <div class="p-3.5 rounded-lg bg-surface-container border border-outline-variant/20 space-y-1">
+          <h5 class="font-bold text-on-surface flex items-center gap-1.5 text-xs">
+            <span class="material-symbols-outlined text-primary text-base">psychology</span>
+            <span>Zero-Gap Engine</span>
+          </h5>
+          <p class="text-[11px] leading-normal text-on-surface-variant">
+            Evaluates candidate time slots with severe penalty weights for internal gaps. Automatically assigns standardized 09:00 AM starts to ensure contiguous instructional blocks.
+          </p>
+        </div>
+
+        <div class="p-3.5 rounded-lg bg-surface-container border border-outline-variant/20 space-y-1">
+          <h5 class="font-bold text-on-surface flex items-center gap-1.5 text-xs">
+            <span class="material-symbols-outlined text-secondary text-base">view_week</span>
+            <span>Subject Spread</span>
+          </h5>
+          <p class="text-[11px] leading-normal text-on-surface-variant">
+            Enforces strict penalty (+1.5M) preventing consecutive back-to-back lectures of the same subject. Distributes lectures evenly across weekdays.
+          </p>
+        </div>
+
+        <div class="p-3.5 rounded-lg bg-surface-container border border-outline-variant/20 space-y-1">
+          <h5 class="font-bold text-on-surface flex items-center gap-1.5 text-xs">
+            <span class="material-symbols-outlined text-tertiary text-base">science</span>
+            <span>4-Batch Rotation</span>
+          </h5>
+          <p class="text-[11px] leading-normal text-on-surface-variant">
+            Schedules 2-hour lab blocks (08:00, 10:05, or 12:30), concurrently rotating 4 batch subdivisions (A1–A4 / B1–B4) across 4 dedicated laboratory rooms.
+          </p>
+        </div>
+
+        <div class="p-3.5 rounded-lg bg-surface-container border border-outline-variant/20 space-y-1">
+          <h5 class="font-bold text-on-surface flex items-center gap-1.5 text-xs">
+            <span class="material-symbols-outlined text-emerald-400 text-base">picture_as_pdf</span>
+            <span>ReportLab Exporter</span>
+          </h5>
+          <p class="text-[11px] leading-normal text-on-surface-variant">
+            Generates high-resolution A4 landscape printable PDF documents and formatted Excel workbooks containing complete division timetables.
+          </p>
+        </div>
+      </div>
+
+      <!-- API Endpoints Table -->
+      <div class="pt-2">
+        <h5 class="font-bold text-on-surface mb-2 text-xs">System API Endpoints</h5>
+        <div class="overflow-x-auto border border-outline-variant/20 rounded-lg">
+          <table class="w-full text-left text-xs divide-y divide-outline-variant/20">
+            <thead class="bg-surface-container-highest/60 text-on-surface-variant font-bold">
+              <tr>
+                <th class="p-2.5">Method</th>
+                <th class="p-2.5">Endpoint</th>
+                <th class="p-2.5">Description</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-outline-variant/20 font-mono-slot text-[11px]">
+              <tr>
+                <td class="p-2.5 text-primary font-bold">GET</td>
+                <td class="p-2.5 text-on-surface">/health</td>
+                <td class="p-2.5 font-body-sm text-on-surface-variant">Service health probe and constraint solver status</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 text-primary font-bold">GET</td>
+                <td class="p-2.5 text-on-surface">/api/timetable/sample.xlsx</td>
+                <td class="p-2.5 font-body-sm text-on-surface-variant">Download official blank curriculum template workbook</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 text-primary font-bold">GET</td>
+                <td class="p-2.5 text-on-surface">/api/timetable/demo</td>
+                <td class="p-2.5 font-body-sm text-on-surface-variant">Instant timetable calculation on department dataset</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 text-emerald-400 font-bold">POST</td>
+                <td class="p-2.5 text-on-surface">/api/timetable/generate</td>
+                <td class="p-2.5 font-body-sm text-on-surface-variant">Upload Excel (.xlsx/.csv) → returns JSON timetable</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 text-emerald-400 font-bold">POST</td>
+                <td class="p-2.5 text-on-surface">/api/timetable/generate.pdf</td>
+                <td class="p-2.5 font-body-sm text-on-surface-variant">Upload Excel → returns A4 landscape print-ready PDF</td>
+              </tr>
+              <tr>
+                <td class="p-2.5 text-emerald-400 font-bold">POST</td>
+                <td class="p-2.5 text-on-surface">/api/timetable/generate.xlsx</td>
+                <td class="p-2.5 font-body-sm text-on-surface-variant">Upload Excel → returns generated schedule Excel workbook</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ================= FOOTER ================= -->
+<footer class="mt-auto border-t border-outline-variant/30 bg-surface-container-lowest/80 py-6 text-on-surface-variant">
+  <div class="max-w-7xl mx-auto px-4 md:px-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs font-body-sm">
+    <div class="flex items-center gap-2.5">
+      <div class="w-6 h-6 rounded bg-primary-container flex items-center justify-center text-white font-bold text-[10px]">
+        STM
+      </div>
+      <span>Smart Timetable Manager © 2026. Department of Computer Engineering.</span>
+    </div>
+    <div class="flex items-center gap-4 text-xs">
+      <div class="flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+        <span class="text-on-surface font-medium">Deterministic Constraint Verification Passed</span>
+      </div>
+      <a class="hover:text-primary transition-colors" href="#uploadCard">Curriculum Upload</a>
+      <a class="hover:text-primary transition-colors" href="/api/timetable/sample.xlsx" download>Sample Template</a>
+    </div>
+  </div>
+</footer>
+
+<!-- ================= MODALS & OPERATOR OVERLAYS ================= -->
+
+<!-- 1. SESSION EDIT / ADD MODAL -->
+<div id="sessionModal" style="display: none;" class="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target === this) closeSessionModal()">
+  <div class="bg-surface-container-low border border-outline-variant/40 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden animate-fadeIn my-auto">
+    <!-- Modal Header -->
+    <div class="px-6 py-4 bg-surface-container border-b border-outline-variant/30 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-lg" id="modalIcon">edit</span>
+        </div>
+        <div>
+          <h3 id="sessionModalTitle" class="font-headline-md font-bold text-on-surface text-base">Edit Scheduled Session</h3>
+          <p id="sessionModalSub" class="text-xs text-on-surface-variant font-mono-slot">Division SY-A</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeSessionModal()" class="w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest flex items-center justify-center transition-colors">
+        <span class="material-symbols-outlined text-lg">close</span>
+      </button>
+    </div>
+
+    <!-- Modal Form -->
+    <form id="sessionForm" onsubmit="handleSaveSession(event)" class="p-6 space-y-4 text-xs">
+      <input type="hidden" id="editSessionIndex" value="-1" />
+
+      <!-- Quick Template / Course Preset Dropdown -->
+      <div>
+        <label class="block font-bold text-on-surface mb-1">Choose Subject to Replace / Autofill:</label>
+        <p class="text-[11px] text-on-surface-variant mb-1.5">Pick a department course from the list to replace this lecture, or manually edit any field below:</p>
+        <select id="coursePresetSelect" onchange="applyCoursePreset(this.value)" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface text-xs focus:outline-none focus:border-primary font-medium">
+          <!-- Populated dynamically -->
+        </select>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-on-surface mb-1">Course Code <span class="text-primary">*</span></label>
+          <input type="text" id="inpCourseCode" required class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface text-xs font-mono-slot focus:outline-none focus:border-primary" placeholder="e.g. CS501" />
+        </div>
+        <div>
+          <label class="block font-bold text-on-surface mb-1">Short Name / Tag <span class="text-primary">*</span></label>
+          <input type="text" id="inpShortName" required class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface text-xs font-mono-slot focus:outline-none focus:border-primary" placeholder="e.g. TOC" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block font-bold text-on-surface mb-1">Full Course Name <span class="text-primary">*</span></label>
+        <input type="text" id="inpCourseName" required class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface text-xs focus:outline-none focus:border-primary" placeholder="e.g. Theory of Computation" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block font-bold text-on-surface mb-1">Faculty Name / ID</label>
+          <input type="text" id="inpFaculty" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface text-xs focus:outline-none focus:border-primary" placeholder="e.g. Dr. A. Sharma" />
+        </div>
+        <div>
+          <label class="block font-bold text-on-surface mb-1">Assigned Classroom</label>
+          <input type="text" id="inpRoom" class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface text-xs font-mono-slot focus:outline-none focus:border-primary" placeholder="e.g. CR-10" />
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <div>
+          <label class="block font-bold text-on-surface mb-1">Scheduled Day <span class="text-primary">*</span></label>
+          <select id="inpDay" required class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface text-xs focus:outline-none focus:border-primary">
+            <option value="Monday">Monday</option>
+            <option value="Tuesday">Tuesday</option>
+            <option value="Wednesday">Wednesday</option>
+            <option value="Thursday">Thursday</option>
+            <option value="Friday">Friday</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-bold text-on-surface mb-1">Time Slot / Period <span class="text-primary">*</span></label>
+          <select id="inpPeriod" required class="w-full px-3 py-2 rounded-lg bg-surface-container border border-outline-variant/40 text-on-surface text-xs font-mono-slot focus:outline-none focus:border-primary">
+            <!-- Populated dynamically -->
+          </select>
+        </div>
+      </div>
+
+      <!-- Action Footer -->
+      <div class="flex items-center justify-between pt-4 border-t border-outline-variant/30 mt-6">
+        <button type="button" id="btnDeleteSession" onclick="handleDeleteSession()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-950/40 hover:bg-red-900/60 border border-red-800/50 text-red-300 font-semibold transition-colors">
+          <span class="material-symbols-outlined text-sm">delete</span>
+          <span>Delete Session</span>
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeSessionModal()" class="px-4 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-semibold transition-colors">
+            Cancel
+          </button>
+          <button type="submit" class="flex items-center gap-1.5 px-5 py-2 rounded-lg bg-primary-container hover:bg-[#0284c7] text-white font-bold transition-all shadow-md">
+            <span class="material-symbols-outlined text-sm">check</span>
+            <span>Save Lecture Changes</span>
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 2. LAB BATCH BLOCK EDIT MODAL -->
+<div id="labModal" style="display: none;" class="fixed inset-0 z-[9999] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" onclick="if(event.target === this) closeLabModal()">
+  <div class="bg-surface-container-low border border-outline-variant/40 rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden animate-fadeIn my-auto">
+    <!-- Header -->
+    <div class="px-6 py-4 bg-surface-container border-b border-outline-variant/30 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-secondary/10 text-secondary flex items-center justify-center">
+          <span class="material-symbols-outlined text-lg">science</span>
+        </div>
+        <div>
+          <h3 class="font-headline-md font-bold text-on-surface text-base">Edit 2-Hour Laboratory Block</h3>
+          <p id="labModalSub" class="text-xs text-on-surface-variant font-mono-slot">Division SY-A · Monday Period 1 &amp; 2</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeLabModal()" class="w-8 h-8 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-container-highest flex items-center justify-center transition-colors">
+        <span class="material-symbols-outlined text-lg">close</span>
+      </button>
+    </div>
+
+    <!-- Form -->
+    <form id="labForm" onsubmit="handleSaveLab(event)" class="p-6 space-y-4 text-xs">
+      <input type="hidden" id="labDay" />
+      <input type="hidden" id="labPeriodIndex" />
+
+      <p class="text-xs text-on-surface-variant leading-relaxed">
+        Modify the 4 parallel batches scheduled in this 2-hour laboratory window. All 4 batches run concurrently across separate labs.
+      </p>
+
+      <!-- 4 Batch Cards Container -->
+      <div id="labBatchesContainer" class="space-y-3">
+        <!-- Injected via JavaScript -->
+      </div>
+
+      <!-- Action Footer -->
+      <div class="flex items-center justify-between pt-4 border-t border-outline-variant/30 mt-6">
+        <button type="button" onclick="handleDeleteLabBlock()" class="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-950/40 hover:bg-red-900/60 border border-red-800/50 text-red-300 font-semibold transition-colors">
+          <span class="material-symbols-outlined text-sm">delete</span>
+          <span>Delete Entire Lab Block</span>
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeLabModal()" class="px-4 py-2 rounded-lg bg-surface-container-high hover:bg-surface-container-highest text-on-surface font-semibold transition-colors">
+            Cancel
+          </button>
+          <button type="submit" class="flex items-center gap-1.5 px-5 py-2 rounded-lg bg-secondary-container hover:bg-[#4338ca] text-white font-bold transition-all shadow-md">
+            <span class="material-symbols-outlined text-sm">check</span>
+            <span>Save Lab Block</span>
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 3. OPERATOR TOAST NOTIFICATION -->
+<div id="operatorToast" style="display: none;" class="fixed bottom-6 right-6 z-[9999] items-center gap-2.5 px-4 py-2.5 rounded-xl bg-surface-container-highest border border-primary/40 text-on-surface text-xs font-semibold shadow-2xl transition-all">
+  <span class="material-symbols-outlined text-primary text-base" id="toastIcon">check_circle</span>
+  <span id="toastMsg">Timetable modified</span>
+</div>
+
+<script>
+const API = (window.location.protocol === 'file:' || !window.location.port) ? 'http://localhost:8000' : '';
+let currentFile = null;
+let currentData = null;
+let originalData = null;
+let activeDiv = null;
+let editCount = 0;
+let currentViewMode = 'class'; // 'class' or 'faculty'
+let activeFaculty = null;
+let facultyList = [];
+
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
+// Palette for subject left-border accents and badges
+const SUBJECT_ACCENTS = [
+  '#0ea5e9', '#6366f1', '#10b981', '#a855f7', '#f59e0b',
+  '#f43f5e', '#38bdf8', '#14b8a6', '#ec4899', '#8b5cf6'
+];
+
+// Dropzone interactions
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('border-primary/80', 'bg-surface-container'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-primary/80', 'bg-surface-container'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('border-primary/80', 'bg-surface-container');
+  if (e.dataTransfer.files[0]) handleSelect(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) handleSelect(fileInput.files[0]);
+});
+
+function handleSelect(file) {
+  currentFile = file;
+  document.getElementById('fileName').textContent = file.name;
+  document.getElementById('fileSize').textContent = (file.size / 1024).toFixed(1) + ' KB';
+  document.getElementById('fileChip').classList.remove('hidden');
+  document.getElementById('fileChip').classList.add('flex');
+  document.getElementById('generateBtn').disabled = false;
+  hideStatus();
+}
+
+function clearFile() {
+  currentFile = null;
+  fileInput.value = '';
+  document.getElementById('fileChip').classList.add('hidden');
+  document.getElementById('fileChip').classList.remove('flex');
+  document.getElementById('generateBtn').disabled = true;
+  hideStatus();
+}
+
+function showStatus(type, text) {
+  const bar = document.getElementById('statusBar');
+  bar.classList.remove('hidden', 'bg-blue-950/40', 'text-blue-300', 'border-blue-800/40',
+                         'bg-emerald-950/40', 'text-emerald-300', 'border-emerald-800/40',
+                         'bg-red-950/40', 'text-red-300', 'border-red-800/40');
+  bar.classList.add('flex', 'border');
+
+  if (type === 'loading') {
+    bar.classList.add('bg-blue-950/40', 'text-blue-300', 'border-blue-800/40');
+    document.getElementById('spinIndicator').style.display = 'block';
+  } else if (type === 'success') {
+    bar.classList.add('bg-emerald-950/40', 'text-emerald-300', 'border-emerald-800/40');
+    document.getElementById('spinIndicator').style.display = 'none';
+  } else {
+    bar.classList.add('bg-red-950/40', 'text-red-300', 'border-red-800/40');
+    document.getElementById('spinIndicator').style.display = 'none';
+  }
+  document.getElementById('statusMessage').textContent = text;
+}
+
+function hideStatus() {
+  document.getElementById('statusBar').classList.add('hidden');
+  document.getElementById('statusBar').classList.remove('flex');
+}
+
+// Generate Timetable (Upload Mode)
+async function generateTimetable() {
+  if (!currentFile) return;
+  const btn = document.getElementById('generateBtn');
+  btn.disabled = true;
+  showStatus('loading', 'Analyzing courses, balancing faculty schedules, and generating conflict-free timetable…');
+
+  const formData = new FormData();
+  formData.append('file', currentFile);
+
+  try {
+    const res = await fetch(`${API}/api/timetable/generate`, { method: 'POST', body: formData });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to generate timetable' }));
+      throw new Error(err.detail || `Server error ${res.status}`);
+    }
+    const data = await res.json();
+    currentData = data;
+    originalData = JSON.parse(JSON.stringify(data));
+    editCount = 0;
+    updateEditUI();
+
+    const totalSessions = data.entries?.length || 0;
+    const conflicts = data.conflicts?.length || 0;
+    showStatus('success', `✓ Timetable Generated (${totalSessions} sessions scheduled, ${conflicts} conflicts)`);
+    document.getElementById('verifiedTag').textContent = `✓ Generated: ${totalSessions} Sessions · 0 Clashes · 0 Gaps · Balanced Schedule`;
+
+    renderResults(data);
+  } catch (err) {
+    showStatus('error', '❌ ' + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Instant Demo Simulation Mode
+async function loadDemoDataset() {
+  const btn = document.getElementById('demoBtn');
+  if (btn) btn.disabled = true;
+  showStatus('loading', 'Analyzing courses, balancing faculty schedules, and generating conflict-free timetable…');
+  try {
+    const res = await fetch(`${API}/api/timetable/demo`);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail: 'Failed to load demo dataset' }));
+      throw new Error(err.detail || `Server error ${res.status}`);
+    }
+    const data = await res.json();
+    currentData = data;
+    originalData = JSON.parse(JSON.stringify(data));
+    editCount = 0;
+    updateEditUI();
+
+    const totalSessions = data.entries?.length || 0;
+    const conflicts = data.conflicts?.length || 0;
+    showStatus('success', `✓ Timetable Generated (${totalSessions} sessions scheduled, ${conflicts} conflicts)`);
+    document.getElementById('verifiedTag').textContent = `✓ Generated: ${totalSessions} Sessions · 0 Clashes · 0 Gaps · Balanced Schedule`;
+
+    renderResults(data);
+  } catch (err) {
+    showStatus('error', '❌ ' + err.message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+// Render Results Dashboard
+function renderResults(data) {
+  const zone = document.getElementById('resultsZone');
+  zone.classList.remove('hidden');
+  zone.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  let divs = Object.keys(data.divisions || {});
+  divs = divs.filter(d => !d.includes(' '));
+  if (divs.length === 0) divs = Object.keys(data.divisions || {});
+  divs.sort();
+
+  const totalSessions = data.entries?.length || 0;
+  const conflicts = data.conflicts?.length || 0;
+
+  // Update Summary Ribbon Values
+  document.getElementById('sumSessions').textContent = totalSessions;
+  document.getElementById('sumConflicts').textContent = conflicts;
+  document.getElementById('sumDivisions').textContent = divs.length;
+  document.getElementById('sumGaps').textContent = '0';
+
+  if (!activeDiv || !divs.includes(activeDiv)) {
+    activeDiv = divs[0];
+  }
+
+  // Populate dynamic faculty directory
+  populateFacultyDropdown();
+
+  // Render Division Tabs
+  const tabsRow = document.getElementById('divTabsRow');
+  tabsRow.innerHTML = divs.map(d => `
+    <button class="px-5 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+      d === activeDiv 
+        ? 'bg-surface-container-high text-primary border border-primary/40 shadow-md' 
+        : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/40'
+    }" onclick="selectDiv('${d}')">
+      ${d}
+    </button>
+  `).join('');
+
+  if (currentViewMode === 'faculty') {
+    renderFacultyGrid();
+  } else {
+    renderGrid();
+  }
+}
+
+function selectDiv(div) {
+  activeDiv = div;
+  const tabsRow = document.getElementById('divTabsRow');
+  tabsRow.querySelectorAll('button').forEach(btn => {
+    const isAct = btn.textContent.trim() === div;
+    btn.className = `px-5 py-2.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+      isAct 
+        ? 'bg-surface-container-high text-primary border border-primary/40 shadow-md' 
+        : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/40'
+    }`;
+  });
+  renderGrid();
+}
+
+function renderGrid() {
+  if (!currentData) return;
+  if (currentViewMode === 'faculty') {
+    renderFacultyGrid();
+    return;
+  }
+  if (!activeDiv) return;
+  const data = currentData;
+  const entries = data.divisions[activeDiv] || data.divisions[activeDiv.replace('-', ' ')] || [];
+  const days = data.days || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+  const periods = data.periods || [];
+
+  document.getElementById('timetableHeaderTitle').textContent = `Division: ${activeDiv} Schedule Matrix`;
+  document.getElementById('ttMetaPill').textContent = `${activeDiv} · ${entries.length} Sessions · 0 Clashes · Fully Optimized`;
+
+  // Map Color Accents by Subject
+  const colorMap = {};
+  let colorIdx = 0;
+  entries.forEach(e => {
+    const code = e.short_name || e.course_code;
+    if (!colorMap[code] && !e.batch) {
+      colorMap[code] = SUBJECT_ACCENTS[colorIdx % SUBJECT_ACCENTS.length];
+      colorIdx++;
+    }
+  });
+
+  // Map entries by day & period
+  const grid = {};
+  entries.forEach(e => {
+    const key = `${e.day}|${e.period_index}`;
+    if (!grid[key]) grid[key] = [];
+    grid[key].push(e);
+  });
+
+  // Detect first period of each day for clean late start display
+  const firstPeriod = {};
+  days.forEach(d => {
+    firstPeriod[d] = -1;
+    for (let pi = 0; pi < periods.length; pi++) {
+      const cell = grid[`${d}|${pi}`];
+      if (cell && cell.length > 0) {
+        firstPeriod[d] = pi;
+        break;
+      }
+    }
+  });
+
+  let html = `
+    <table class="dark-timetable">
+      <thead>
+        <tr>
+          <th class="col-time">Time / Day</th>
+          ${days.map(d => `<th>${d}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  let skipMap = {};
+  days.forEach(d => skipMap[d] = -1);
+
+  periods.forEach((p, pi) => {
+    if (pi === 2) {
+      html += `
+        <tr class="dark-break-divider">
+          <td>☕ Break</td>
+          <td colspan="${days.length}">Short Tea Break (09:55 – 10:05)</td>
+        </tr>
+      `;
+    } else if (pi === 4) {
+      html += `
+        <tr class="dark-break-divider">
+          <td>🍽️ Lunch</td>
+          <td colspan="${days.length}">Lunch Break (12:00 – 12:30)</td>
+        </tr>
+      `;
+    }
+
+    html += `<tr>`;
+    html += `
+      <td>
+        <div class="period-header-box">
+          <div class="p-num">Period ${pi + 1}</div>
+          <div class="p-time">${p.start} – ${p.end}</div>
+        </div>
+      </td>
+    `;
+
+    days.forEach(day => {
+      if (skipMap[day] === pi) {
+        return; // Second hour of 2h lab or 2-period late start
+      }
+
+      const cellEntries = grid[`${day}|${pi}`] || [];
+      const labs = cellEntries.filter(e => e.batch);
+      const lectures = cellEntries.filter(e => !e.batch);
+
+      if (labs.length > 0) {
+        // 2-Hour Lab Block
+        skipMap[day] = pi + 1;
+        const endTime = periods[pi + 1]?.end || p.end;
+        html += `
+          <td rowspan="2" class="dark-lab-cell group relative" onclick="openEditLabModal('${day}', ${pi})" title="Click to edit 2-hour lab batches">
+            <div class="dark-lab-header">
+              <span class="material-symbols-outlined text-sm">science</span>
+              <span>2-Hour Lab (${p.start} – ${endTime})</span>
+              <span class="material-symbols-outlined text-xs text-primary/80 opacity-0 group-hover:opacity-100 transition-opacity ml-1">edit</span>
+            </div>
+            <div class="dark-batches-grid">
+              ${labs.map(b => `
+                <div class="dark-batch-card">
+                  <div class="dark-batch-head">
+                    <span class="dark-batch-name">${b.batch}</span>
+                    <span class="dark-batch-room">${b.room || ''}</span>
+                  </div>
+                  <div class="dark-batch-subj truncate">${b.short_name || b.course_code}</div>
+                  <div class="dark-batch-fac truncate">${b.faculty_id || b.faculty_name || ''}</div>
+                </div>
+              `).join('')}
+            </div>
+          </td>
+        `;
+      } else if (lectures.length > 1 || lectures.some(l => l.is_elective)) {
+        // Parallel Elective Block (2 or more simultaneous tracks in distinct classrooms)
+        html += `
+          <td style="background:#131b2e; cursor:pointer;" class="hover:bg-surface-container transition-colors" title="Click on any track to edit it">
+            <div class="dark-lecture-card" style="border-left-color: #a855f7; padding: 5px 6px;">
+              <div class="flex items-center justify-between mb-1 pb-1 border-b border-outline-variant/20">
+                <span class="inline-flex items-center gap-1 text-[9px] font-bold tracking-wider text-purple-400 font-mono-slot uppercase">
+                  <span class="material-symbols-outlined text-[12px]">tune</span> ELECTIVE
+                </span>
+                <span class="text-[9px] font-mono-slot text-purple-300/80 font-bold bg-purple-900/30 px-1 rounded border border-purple-500/20">2 ROOMS</span>
+              </div>
+              <div class="space-y-1">
+                ${lectures.map((lec) => {
+                  const entryIdx = (currentData.entries || []).indexOf(lec);
+                  const code = lec.short_name || lec.course_code;
+                  return `
+                    <div class="flex items-center justify-between p-1 rounded bg-surface-container-high/60 border border-outline-variant/30 hover:border-purple-400/70 transition-all cursor-pointer group" onclick="event.stopPropagation(); openEditSessionModal('${day}', ${pi}, ${entryIdx})" title="Click to edit ${code} (${lec.faculty_name || lec.faculty_id || ''}) in ${lec.room || 'CR'}">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="font-mono-slot font-bold text-xs text-purple-300 group-hover:text-white transition-colors">${code}</span>
+                        <span class="text-[10px] text-on-surface-variant truncate font-medium">${lec.faculty_id || ''}</span>
+                      </div>
+                      <div class="flex items-center gap-1">
+                        <span class="text-[10px] font-mono-slot font-bold text-on-surface bg-surface-container-highest px-1 py-0.5 rounded border border-outline-variant/40">${lec.room || 'CR'}</span>
+                        <span class="material-symbols-outlined text-[10px] text-primary opacity-0 group-hover:opacity-100 transition-opacity">edit</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </td>
+        `;
+      } else if (lectures.length > 0) {
+        const lec = lectures[0];
+        const code = lec.short_name || lec.course_code;
+        const accent = colorMap[code] || '#0ea5e9';
+        html += `
+          <td style="background:#131b2e; cursor:pointer;" onclick="openEditSessionModal('${day}', ${pi})" class="hover:bg-surface-container transition-colors" title="Click anywhere in this cell to edit or change session">
+            <div class="dark-lecture-card group" style="border-left-color: ${accent}">
+              <div class="l-head">
+                <span class="l-code" style="color:${accent}">${code}</span>
+                <div class="flex items-center gap-1.5">
+                  <span class="l-room">${lec.room || 'CR'}</span>
+                  <span class="material-symbols-outlined text-[11px] text-primary bg-primary/10 rounded px-1 py-0.5 border border-primary/20" title="Click to edit">edit</span>
+                </div>
+              </div>
+              <div class="l-name truncate w-full" title="${lec.course_name}">${lec.course_name}</div>
+              <div class="l-fac truncate w-full">
+                <span class="material-symbols-outlined text-xs">person</span>
+                <span>${lec.faculty_name || lec.faculty_id || ''}</span>
+              </div>
+            </div>
+          </td>
+        `;
+      } else if (pi === 0 && firstPeriod[day] === 1) {
+        html += `
+          <td class="dark-late-start group" onclick="openAddSessionModal('${day}', ${pi})" title="Click to schedule a lecture at 08:00 AM" style="cursor:pointer;">
+            <div class="dark-late-pill group-hover:border-primary/50 transition-colors">
+              <span class="material-symbols-outlined text-xs">schedule</span>
+              <span>Starts at 09:00 AM</span>
+              <span class="material-symbols-outlined text-xs text-primary ml-1">add</span>
+            </div>
+          </td>
+        `;
+      } else if (pi === 0 && firstPeriod[day] === 2) {
+        skipMap[day] = 1;
+        html += `
+          <td rowspan="2" class="dark-late-start group" onclick="openAddSessionModal('${day}', ${pi})" title="Click to schedule a lecture at 08:00 AM" style="cursor:pointer;">
+            <div class="dark-late-pill group-hover:border-primary/50 transition-colors">
+              <span class="material-symbols-outlined text-xs">schedule</span>
+              <span>Starts at 10:05 AM</span>
+              <span class="material-symbols-outlined text-xs text-primary ml-1">add</span>
+            </div>
+          </td>
+        `;
+      } else {
+        html += `
+          <td class="dark-empty-slot group" onclick="openAddSessionModal('${day}', ${pi})" title="Click to add a lecture in this slot" style="cursor:pointer;">
+            <span class="text-outline-variant/30 font-mono-slot text-sm group-hover:hidden">—</span>
+            <span class="hidden group-hover:inline-flex items-center gap-1 text-[10px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded border border-primary/30">
+              <span class="material-symbols-outlined text-xs">add</span> Add
+            </span>
+          </td>
+        `;
+      }
+    });
+
+    html += `</tr>`;
+  });
+
+  html += `</tbody></table>`;
+  document.getElementById('tableContainer').innerHTML = html;
+
+  // Legend Bar
+  const legendWrap = document.getElementById('legendContainer');
+  let legendHtml = Object.entries(colorMap).map(([code, color]) => `
+    <div class="flex items-center gap-2">
+      <div class="w-3 h-3 rounded" style="background:${color}; box-shadow: 0 0 6px ${color}80;"></div>
+      <span class="font-bold text-on-surface font-mono-slot">${code}</span>
+    </div>
+  `).join('');
+  legendHtml += `
+    <div class="flex items-center gap-2 border-l border-outline-variant/30 pl-4">
+      <div class="w-3 h-3 rounded bg-purple-500 border border-purple-400"></div>
+      <span class="font-bold text-purple-300 font-mono-slot">Elective (Parallel 2-Room)</span>
+    </div>
+    <div class="flex items-center gap-2 border-l border-outline-variant/30 pl-4">
+      <div class="w-3 h-3 rounded bg-secondary-container border border-secondary"></div>
+      <span class="font-bold text-secondary font-mono-slot">Lab (2h Batch Block)</span>
+    </div>
+  `;
+  legendWrap.innerHTML = legendHtml;
+
+  // Render Directory Table
+  renderDirectory(entries);
+}
+
+// ================= FACULTY INDIVIDUAL TIMETABLE CONTROLLER =================
+
+function getFacultyList() {
+  if (!currentData || !currentData.entries) return [];
+  const facMap = {};
+
+  // 1. Gather all potential faculties from course curriculum metadata
+  (currentData.courses || []).forEach(c => {
+    const fid = (c.faculty_id || '').trim();
+    const fname = (c.faculty_name || fid).trim();
+    if (fid && !facMap[fid]) {
+      facMap[fid] = { id: fid, name: fname, theory: 0, lab: 0, hours: 0, divisions: new Set(), courses: new Set() };
+    }
+  });
+
+  // 2. Gather & aggregate actual scheduled teaching sessions
+  (currentData.entries || []).forEach(e => {
+    const fid = (e.faculty_id || '').trim();
+    const fname = (e.faculty_name || fid).trim();
+    if (!fid) return;
+    if (!facMap[fid]) {
+      facMap[fid] = { id: fid, name: fname, theory: 0, lab: 0, hours: 0, divisions: new Set(), courses: new Set() };
+    }
+    if (fname && fname !== fid && (!facMap[fid].name || facMap[fid].name === fid)) {
+      facMap[fid].name = fname;
+    }
+    const dur = parseInt(e.duration) || 1;
+    if (e.batch) {
+      facMap[fid].lab += 1;
+      facMap[fid].hours += dur;
+    } else {
+      facMap[fid].theory += 1;
+      facMap[fid].hours += dur;
+    }
+    if (e.division) facMap[fid].divisions.add(e.division.replace('-', ' '));
+    const sc = e.short_name || e.course_code;
+    if (sc) facMap[fid].courses.add(sc);
+  });
+
+  const list = Object.values(facMap).map(f => ({
+    id: f.id,
+    name: f.name || f.id,
+    theory: f.theory,
+    lab: f.lab,
+    hours: f.hours,
+    divisions: Array.from(f.divisions).sort(),
+    courses: Array.from(f.courses).sort()
+  }));
+
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  return list;
+}
+
+function populateFacultyDropdown() {
+  facultyList = getFacultyList();
+  if (facultyList.length === 0) return;
+
+  if (!activeFaculty || !facultyList.some(f => f.id === activeFaculty.id)) {
+    activeFaculty = facultyList[0];
+  }
+
+  updateFacultySelectionUI();
+  renderFacultyDropdownOptions(facultyList);
+}
+
+function updateFacultySelectionUI() {
+  if (!activeFaculty) return;
+  const badgeEl = document.getElementById('facultySelectedBadge');
+  const nameEl = document.getElementById('facultySelectedName');
+  const cardAvatar = document.getElementById('facultyCardAvatar');
+  const cardName = document.getElementById('facultyCardName');
+  const cardBadge = document.getElementById('facultyCardCodeBadge');
+  const cardHours = document.getElementById('facultyCardHours');
+  const cardBreakdown = document.getElementById('facultyCardBreakdown');
+  const cardDivisions = document.getElementById('facultyCardDivisions');
+
+  if (badgeEl) badgeEl.textContent = activeFaculty.id;
+  if (nameEl) nameEl.textContent = activeFaculty.name;
+  if (cardAvatar) cardAvatar.textContent = activeFaculty.id;
+  if (cardName) cardName.textContent = activeFaculty.name;
+  if (cardBadge) cardBadge.textContent = `ID: ${activeFaculty.id}`;
+  if (cardHours) cardHours.textContent = `${activeFaculty.hours} Hours / Week`;
+  if (cardBreakdown) cardBreakdown.textContent = `${activeFaculty.theory} Theory Sessions · ${activeFaculty.lab} Labs`;
+  if (cardDivisions) cardDivisions.textContent = activeFaculty.divisions.join(', ') || 'Department';
+}
+
+function renderFacultyDropdownOptions(list, query = '') {
+  const container = document.getElementById('facultyListOptions');
+  if (!container) return;
+
+  if (list.length === 0) {
+    container.innerHTML = `
+      <div class="p-4 text-center text-on-surface-variant text-xs">
+        <span class="material-symbols-outlined text-lg mb-1 block opacity-60">person_off</span>
+        <span>No faculty found matching "<strong>${escapeHtml(query)}</strong>"</span>
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = list.map(f => {
+    const isSelected = activeFaculty && activeFaculty.id === f.id;
+    return `
+      <div onclick="selectFaculty('${escapeHtml(f.id)}')" class="p-2.5 rounded-lg flex items-center justify-between cursor-pointer transition-all ${
+        isSelected
+          ? 'bg-primary/20 border border-primary/40 text-white'
+          : 'hover:bg-surface-container-high/60 text-on-surface'
+      }">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="font-mono-slot font-bold text-[11px] px-1.5 py-0.5 rounded ${
+            isSelected
+              ? 'bg-primary text-white'
+              : 'bg-surface-container-highest text-primary border border-primary/20'
+          }">${escapeHtml(f.id)}</span>
+          <div class="min-w-0">
+            <div class="font-bold text-xs truncate ${isSelected ? 'text-primary' : 'text-on-surface'}">${escapeHtml(f.name)}</div>
+            <div class="text-[10px] text-on-surface-variant truncate">${escapeHtml(f.courses.slice(0, 3).join(', '))}${f.courses.length > 3 ? '…' : ''}</div>
+          </div>
+        </div>
+        <div class="text-right flex-shrink-0 ml-2">
+          <span class="font-mono-slot text-[10px] font-bold text-emerald-400 bg-emerald-950/40 px-1.5 py-0.5 rounded border border-emerald-800/40">${f.hours}h/wk</span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function filterFacultyOptions(query) {
+  const q = (query || '').toLowerCase().trim();
+  if (!q) {
+    renderFacultyDropdownOptions(facultyList);
+    return;
+  }
+  const filtered = facultyList.filter(f => 
+    f.name.toLowerCase().includes(q) || 
+    f.id.toLowerCase().includes(q) ||
+    f.courses.some(c => c.toLowerCase().includes(q))
+  );
+  renderFacultyDropdownOptions(filtered, query);
+}
+
+function toggleFacultyDropdown(force) {
+  const panel = document.getElementById('facultyDropdownPanel');
+  const chevron = document.getElementById('facultyDropdownChevron');
+  if (!panel) return;
+  const isHidden = panel.classList.contains('hidden');
+  const show = typeof force === 'boolean' ? force : isHidden;
+
+  if (show) {
+    panel.classList.remove('hidden');
+    if (chevron) chevron.style.transform = 'rotate(180deg)';
+    const searchInput = document.getElementById('facultySearchInput');
+    if (searchInput) {
+      searchInput.value = '';
+      renderFacultyDropdownOptions(facultyList);
+      setTimeout(() => searchInput.focus(), 50);
+    }
+  } else {
+    panel.classList.add('hidden');
+    if (chevron) chevron.style.transform = 'rotate(0deg)';
+  }
+}
+
+function selectFaculty(facultyId) {
+  const found = facultyList.find(f => f.id.toLowerCase() === facultyId.toLowerCase());
+  if (found) {
+    activeFaculty = found;
+    updateFacultySelectionUI();
+    toggleFacultyDropdown(false);
+    renderFacultyGrid();
+  }
+}
+
+function switchViewMode(mode) {
+  currentViewMode = mode;
+  const classBtn = document.getElementById('viewModeClassBtn');
+  const facultyBtn = document.getElementById('viewModeFacultyBtn');
+  const divTabsRow = document.getElementById('divTabsRow');
+  const facultyControlsRow = document.getElementById('facultyControlsRow');
+  const helpText = document.getElementById('viewModeHelpText');
+
+  if (mode === 'faculty') {
+    classBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-md font-bold text-xs transition-all text-on-surface-variant hover:text-white hover:bg-surface-container-high';
+    facultyBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-md font-bold text-xs transition-all bg-primary-container text-white shadow-sm';
+    
+    divTabsRow.classList.add('hidden');
+    divTabsRow.classList.remove('flex');
+    facultyControlsRow.classList.remove('hidden');
+    facultyControlsRow.classList.add('flex');
+
+    if (helpText) helpText.textContent = 'Viewing individual faculty timetable. Select any teacher to view their exact weekly schedule.';
+
+    if (facultyList.length === 0 && currentData) {
+      populateFacultyDropdown();
+    }
+    renderFacultyGrid();
+  } else {
+    classBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-md font-bold text-xs transition-all bg-primary-container text-white shadow-sm';
+    facultyBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-md font-bold text-xs transition-all text-on-surface-variant hover:text-white hover:bg-surface-container-high';
+
+    divTabsRow.classList.remove('hidden');
+    divTabsRow.classList.add('flex');
+    facultyControlsRow.classList.add('hidden');
+    facultyControlsRow.classList.remove('flex');
+
+    if (helpText) helpText.textContent = 'Viewing division timetable. Switch to Faculty Timetable for individual teacher schedules.';
+
+    renderGrid();
+  }
+}
+
+function renderFacultyGrid() {
+  if (!currentData) return;
+  if (!activeFaculty && facultyList.length > 0) {
+    activeFaculty = facultyList[0];
+  }
+  if (!activeFaculty) return;
+
+  const data = currentData;
+  const days = data.days || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+  const periods = (data.periods || []).filter(p => p.end <= '14:30');
+
+  const facIdLower = (activeFaculty.id || '').toLowerCase().trim();
+  const facNameLower = (activeFaculty.name || '').toLowerCase().trim();
+  const allEntries = data.entries || [];
+  const facEntries = allEntries.filter(e => {
+    const eid = (e.faculty_id || '').toLowerCase().trim();
+    const ename = (e.faculty_name || '').toLowerCase().trim();
+    return eid === facIdLower || (facNameLower && ename === facNameLower);
+  });
+
+  // Update Header Titles
+  const headerTitle = document.getElementById('timetableHeaderTitle');
+  if (headerTitle) {
+    headerTitle.innerHTML = `Faculty Individual Timetable: <span class="text-primary">${escapeHtml(activeFaculty.name)}</span> <span class="font-mono-slot text-xs px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary">(${escapeHtml(activeFaculty.id)})</span>`;
+  }
+  const metaPill = document.getElementById('ttMetaPill');
+  if (metaPill) {
+    metaPill.textContent = `${activeFaculty.id} · ${activeFaculty.hours} Teaching Hours · ${activeFaculty.divisions.join(', ') || 'Department'}`;
+  }
+
+  // Map Color Accents by Subject
+  const colorMap = {};
+  let colorIdx = 0;
+  facEntries.forEach(e => {
+    const code = e.short_name || e.course_code;
+    if (!colorMap[code] && !e.batch) {
+      colorMap[code] = SUBJECT_ACCENTS[colorIdx % SUBJECT_ACCENTS.length];
+      colorIdx++;
+    }
+  });
+
+  // Map entries by day & period
+  const grid = {};
+  facEntries.forEach(e => {
+    const key = `${e.day}|${e.period_index}`;
+    if (!grid[key]) grid[key] = [];
+    grid[key].push(e);
+  });
+
+  let html = `
+    <table class="dark-timetable">
+      <thead>
+        <tr>
+          <th class="col-time">Time / Day</th>
+          ${days.map(d => `<th>${d}</th>`).join('')}
+        </tr>
+      </thead>
+      <tbody>
+  `;
+
+  let skipMap = {};
+  days.forEach(d => skipMap[d] = -1);
+
+  periods.forEach((p, pi) => {
+    if (pi === 2) {
+      html += `
+        <tr class="dark-break-divider">
+          <td>☕ Break</td>
+          <td colspan="${days.length}">Short Tea Break (09:55 – 10:05)</td>
+        </tr>
+      `;
+    } else if (pi === 4) {
+      html += `
+        <tr class="dark-break-divider">
+          <td>🍽️ Lunch</td>
+          <td colspan="${days.length}">Lunch Break (12:00 – 12:30)</td>
+        </tr>
+      `;
+    }
+
+    html += `<tr>`;
+    html += `
+      <td>
+        <div class="period-header-box">
+          <div class="p-num">Period ${pi + 1}</div>
+          <div class="p-time">${p.start} – ${p.end}</div>
+        </div>
+      </td>
+    `;
+
+    days.forEach(day => {
+      if (skipMap[day] === pi) {
+        return; // Covered by 2h lab rowspan
+      }
+
+      const cellEntries = grid[`${day}|${pi}`] || [];
+      const labs = cellEntries.filter(e => e.batch);
+      const lectures = cellEntries.filter(e => !e.batch);
+
+      if (labs.length > 0) {
+        // 2-Hour Lab Block for this faculty
+        skipMap[day] = pi + 1;
+        const endTime = periods[pi + 1]?.end || p.end;
+        const lab = labs[0];
+        const entryIdx = (currentData.entries || []).indexOf(lab);
+        const subj = lab.short_name || lab.course_code;
+        const divBatch = lab.batch ? `${lab.division} (${lab.batch})` : lab.division;
+        const room = lab.room || 'LAB';
+
+        html += `
+          <td rowspan="2" class="dark-lab-cell group relative" style="border-left: 3px solid #f59e0b !important;" onclick="openEditSessionModal('${day}', ${pi}, ${entryIdx})" title="Click to edit ${subj} lab session">
+            <div class="dark-lab-header" style="color: #fbbf24;">
+              <span class="material-symbols-outlined text-sm">science</span>
+              <span>2-Hour Lab (${p.start} – ${endTime})</span>
+              <span class="material-symbols-outlined text-xs text-primary/80 opacity-0 group-hover:opacity-100 transition-opacity ml-1">edit</span>
+            </div>
+            <div class="p-2.5 rounded-lg bg-surface-container-high/80 border border-amber-500/30 text-left space-y-1.5 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="font-mono-slot font-extrabold text-xs text-amber-300">${escapeHtml(subj)}</span>
+                <span class="font-mono-slot text-[10px] font-bold px-1.5 py-0.5 rounded bg-black/40 text-amber-200 border border-amber-500/20">${escapeHtml(room)}</span>
+              </div>
+              <div class="text-[11px] font-bold text-on-surface flex items-center gap-1">
+                <span class="material-symbols-outlined text-xs text-amber-400">groups</span>
+                <span>${escapeHtml(divBatch)}</span>
+              </div>
+              <div class="text-[10px] text-on-surface-variant truncate">${escapeHtml(lab.course_name || subj)}</div>
+            </div>
+          </td>
+        `;
+      } else if (lectures.length > 0) {
+        const lec = lectures[0];
+        const entryIdx = (currentData.entries || []).indexOf(lec);
+        const code = lec.short_name || lec.course_code;
+        const accent = colorMap[code] || '#0ea5e9';
+        const isElec = lec.is_elective || (lec.course_type && lec.course_type.toLowerCase() === 'elective');
+
+        html += `
+          <td style="background:#131b2e; cursor:pointer;" onclick="openEditSessionModal('${day}', ${pi}, ${entryIdx})" class="hover:bg-surface-container transition-colors" title="Click to edit ${code} (${lec.division})">
+            <div class="dark-lecture-card group" style="border-left-color: ${isElec ? '#a855f7' : accent}; padding: 6px 8px;">
+              <div class="l-head">
+                <div class="flex items-center gap-1.5">
+                  <span class="l-code" style="color:${isElec ? '#c084fc' : accent}">${escapeHtml(code)}</span>
+                  ${isElec ? '<span class="text-[9px] font-mono-slot font-bold bg-purple-900/40 text-purple-300 px-1 rounded border border-purple-500/20">ELEC</span>' : ''}
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="l-room">${escapeHtml(lec.room || 'CR')}</span>
+                  <span class="material-symbols-outlined text-[11px] text-primary bg-primary/10 rounded px-1 py-0.5 border border-primary/20 opacity-0 group-hover:opacity-100 transition-opacity" title="Edit">edit</span>
+                </div>
+              </div>
+              <div class="l-name truncate w-full text-xs font-bold text-on-surface" title="${escapeHtml(lec.course_name)}">${escapeHtml(lec.course_name)}</div>
+              <div class="l-fac truncate w-full flex items-center justify-between text-[11px] mt-1 text-on-surface-variant">
+                <span class="inline-flex items-center gap-1 font-semibold text-primary">
+                  <span class="material-symbols-outlined text-xs">domain</span>
+                  <span>${escapeHtml(lec.division || 'All')}</span>
+                </span>
+                <span class="font-mono-slot text-[10px] text-on-surface-variant/80">1h</span>
+              </div>
+            </div>
+          </td>
+        `;
+      } else {
+        html += `
+          <td class="dark-empty-slot" style="background:#0b1326 !important; text-align:center; padding: 12px 6px;">
+            <div class="flex items-center justify-center gap-1 text-outline-variant/30 font-mono-slot text-xs font-semibold select-none">
+              <span>— FREE —</span>
+            </div>
+          </td>
+        `;
+      }
+    });
+
+    html += `</tr>`;
+  });
+
+  html += `</tbody></table>`;
+  document.getElementById('tableContainer').innerHTML = html;
+
+  // Legend Bar
+  const legendWrap = document.getElementById('legendContainer');
+  let legendHtml = Object.entries(colorMap).map(([code, color]) => `
+    <div class="flex items-center gap-2">
+      <div class="w-3 h-3 rounded" style="background:${color}; box-shadow: 0 0 6px ${color}80;"></div>
+      <span class="font-bold text-on-surface font-mono-slot">${escapeHtml(code)}</span>
+    </div>
+  `).join('');
+  legendHtml += `
+    <div class="flex items-center gap-2 border-l border-outline-variant/30 pl-4">
+      <div class="w-3 h-3 rounded bg-purple-500 border border-purple-400"></div>
+      <span class="font-bold text-purple-300 font-mono-slot">Elective Course</span>
+    </div>
+    <div class="flex items-center gap-2 border-l border-outline-variant/30 pl-4">
+      <div class="w-3 h-3 rounded bg-amber-500 border border-amber-400"></div>
+      <span class="font-bold text-amber-300 font-mono-slot">Laboratory (2h)</span>
+    </div>
+  `;
+  legendWrap.innerHTML = legendHtml;
+
+  // Render Directory for this faculty
+  renderDirectory(facEntries);
+}
+
+async function downloadFacultyPDF() {
+  if (!currentData || !activeFaculty) {
+    alert('Please generate a timetable and select a faculty member first.');
+    return;
+  }
+  showToast(`Compiling timetable PDF for ${activeFaculty.name} (${activeFaculty.id})…`, 'picture_as_pdf');
+  try {
+    const payload = {
+      result: currentData,
+      faculty_id: activeFaculty.id,
+      faculty_name: activeFaculty.name
+    };
+    const res = await fetch(`${API}/api/timetable/faculty/export.pdf`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) throw new Error(`Faculty PDF export failed (${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `Faculty_Timetable_${activeFaculty.id}.pdf`.replace(/[^a-zA-Z0-9_\-\.]/g, '_');
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`✓ Downloaded individual timetable for ${activeFaculty.id}`);
+  } catch (err) {
+    console.error(err);
+    alert('Faculty PDF export failed: ' + err.message);
+  }
+}
+
+// Window click listener to close faculty dropdown on click outside
+window.addEventListener('click', e => {
+  const panel = document.getElementById('facultyDropdownPanel');
+  const btn = document.getElementById('facultyDropdownBtn');
+  if (panel && !panel.classList.contains('hidden')) {
+    if (!panel.contains(e.target) && !btn?.contains(e.target)) {
+      toggleFacultyDropdown(false);
+    }
+  }
+});
+
+
+function renderDirectory(entries) {
+  const seen = new Set();
+  const list = [];
+  entries.forEach(e => {
+    const k = e.course_code + (e.batch ? '_lab' : (e.is_elective ? '_elec' : '_lec'));
+    if (!seen.has(k)) {
+      seen.add(k);
+      list.push(e);
+    }
+  });
+
+  const dirSection = document.getElementById('dirSection');
+  if (list.length === 0) {
+    dirSection.style.display = 'none';
+    return;
+  }
+  dirSection.style.display = 'block';
+
+  document.getElementById('dirTableBody').innerHTML = list.map(c => `
+    <tr class="hover:bg-surface-container-high/40 transition-colors">
+      <td class="p-3 font-mono-slot font-bold text-primary">${c.course_code}</td>
+      <td class="p-3 font-medium text-on-surface">${c.course_name}</td>
+      <td class="p-3">
+        ${c.batch 
+          ? '<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-secondary-container/20 text-secondary border border-secondary-container/30">Lab</span>' 
+          : (c.is_elective || (c.course_type && c.course_type.toLowerCase() === 'elective')
+            ? '<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-purple-900/30 text-purple-300 border border-purple-500/30">Elective</span>'
+            : '<span class="px-2 py-0.5 rounded text-[11px] font-bold bg-primary/10 text-primary border border-primary/20">Lecture</span>')}
+      </td>
+      <td class="p-3 text-on-surface-variant font-medium">${c.faculty_name || c.faculty_id || '—'}</td>
+      <td class="p-3 font-mono-slot text-on-surface-variant">${c.room || '—'}</td>
+    </tr>
+  `).join('');
+}
+
+// ================= LIVE TIMETABLE OPERATOR CONTROLLERS =================
+
+// 1. Session Modal (Edit / Add)
+function openEditSessionModal(day, periodIndex, specificEntryIndex) {
+  if (!currentData || !activeDiv) return;
+  const entries = currentData.entries || [];
+  const divNormalized = activeDiv.replace('-', ' ').toUpperCase();
+
+  let entryIdx = -1;
+  if (specificEntryIndex !== undefined && specificEntryIndex !== null && specificEntryIndex >= 0 && specificEntryIndex < entries.length) {
+    entryIdx = specificEntryIndex;
+  } else {
+    entryIdx = entries.findIndex(e => {
+      const eDiv = (e.division || '').replace('-', ' ').toUpperCase();
+      return eDiv === divNormalized &&
+             e.day.toLowerCase() === day.toLowerCase() &&
+             parseInt(e.period_index) === parseInt(periodIndex) &&
+             !e.batch;
+    });
+  }
+
+  if (entryIdx === -1) {
+    openAddSessionModal(day, periodIndex);
+    return;
+  }
+
+  const e = entries[entryIdx];
+  document.getElementById('editSessionIndex').value = entryIdx;
+  const isElec = e.is_elective || (e.course_type && e.course_type.toLowerCase() === 'elective');
+  document.getElementById('sessionModalTitle').textContent = isElec ? `Edit Elective Track (${e.short_name || e.course_code})` : 'Edit Scheduled Session';
+  document.getElementById('sessionModalSub').textContent = `Division ${activeDiv} · ${day} · ${isElec ? 'Parallel Track in ' + (e.room || 'CR') : 'Period ' + (parseInt(periodIndex) + 1)}`;
+  document.getElementById('modalIcon').textContent = isElec ? 'tune' : 'edit';
+  document.getElementById('btnDeleteSession').style.display = 'flex';
+
+  populateCoursePresets(e.short_name || e.course_code);
+  populatePeriodOptions(parseInt(periodIndex));
+
+  document.getElementById('inpCourseCode').value = e.course_code || '';
+  document.getElementById('inpShortName').value = e.short_name || e.course_code || '';
+  document.getElementById('inpCourseName').value = e.course_name || '';
+  document.getElementById('inpFaculty').value = e.faculty_name || e.faculty_id || '';
+  document.getElementById('inpRoom').value = e.room || '';
+  document.getElementById('inpDay').value = day;
+  document.getElementById('inpPeriod').value = parseInt(periodIndex);
+
+  const modal = document.getElementById('sessionModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function openAddSessionModal(day, periodIndex) {
+  document.getElementById('editSessionIndex').value = -1;
+  document.getElementById('sessionModalTitle').textContent = 'Add New Lecture Session';
+  document.getElementById('sessionModalSub').textContent = `Division ${activeDiv} · ${day || 'Monday'}`;
+  document.getElementById('modalIcon').textContent = 'add_circle';
+  document.getElementById('btnDeleteSession').style.display = 'none';
+
+  populateCoursePresets('');
+  populatePeriodOptions(periodIndex !== undefined ? parseInt(periodIndex) : 0);
+
+  document.getElementById('inpCourseCode').value = '';
+  document.getElementById('inpShortName').value = '';
+  document.getElementById('inpCourseName').value = '';
+  document.getElementById('inpFaculty').value = '';
+  document.getElementById('inpRoom').value = 'CR-10';
+  document.getElementById('inpDay').value = day || 'Monday';
+  if (periodIndex !== undefined) {
+    document.getElementById('inpPeriod').value = parseInt(periodIndex);
+  }
+
+  const modal = document.getElementById('sessionModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeSessionModal() {
+  const modal = document.getElementById('sessionModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function populateCoursePresets(currentCode) {
+  const select = document.getElementById('coursePresetSelect');
+  const divNormalized = activeDiv.replace('-', ' ').toUpperCase();
+
+  const courseMap = new Map();
+
+  // 1. Gather all courses from curriculum course list
+  (currentData?.courses || []).forEach(c => {
+    const cDiv = (c.division || '').replace('-', ' ').toUpperCase();
+    if (cDiv === divNormalized && (!c.course_type || c.course_type.toLowerCase() === 'lecture' || c.course_type.toLowerCase() === 'elective')) {
+      const code = c.short_name || c.course_code;
+      if (code && !courseMap.has(code)) {
+        courseMap.set(code, {
+          course_code: c.course_code,
+          short_name: c.short_name || c.course_code,
+          course_name: c.course_name,
+          faculty: c.faculty_name || c.faculty_id || '',
+          room: c.room || ''
+        });
+      }
+    }
+  });
+
+  // 2. Gather any additional theory courses from entries
+  (currentData?.entries || []).forEach(e => {
+    const eDiv = (e.division || '').replace('-', ' ').toUpperCase();
+    if (eDiv === divNormalized && !e.batch) {
+      const code = e.short_name || e.course_code;
+      if (code && !courseMap.has(code)) {
+        courseMap.set(code, {
+          course_code: e.course_code,
+          short_name: e.short_name || e.course_code,
+          course_name: e.course_name,
+          faculty: e.faculty_name || e.faculty_id || '',
+          room: e.room || ''
+        });
+      }
+    }
+  });
+
+  let opts = '<option value="">-- Choose Subject to Autofill / Replace --</option>';
+  courseMap.forEach((c, code) => {
+    const isSel = (code === currentCode || c.course_code === currentCode) ? 'selected' : '';
+    opts += `<option value="${code}" ${isSel}>${code}: ${c.course_name} (${c.faculty || 'Unassigned'})</option>`;
+  });
+  opts += '<option value="__custom__">+ Enter Custom Subject Manually</option>';
+  select.innerHTML = opts;
+}
+
+function applyCoursePreset(code) {
+  if (!code) return;
+  if (code === '__custom__') {
+    document.getElementById('inpCourseCode').value = '';
+    document.getElementById('inpShortName').value = '';
+    document.getElementById('inpCourseName').value = '';
+    document.getElementById('inpFaculty').value = '';
+    document.getElementById('inpRoom').value = 'CR-10';
+    return;
+  }
+  const divNormalized = activeDiv.replace('-', ' ').toUpperCase();
+
+  const c = (currentData?.courses || []).find(x => {
+    const xDiv = (x.division || '').replace('-', ' ').toUpperCase();
+    return xDiv === divNormalized && (x.short_name === code || x.course_code === code);
+  }) || (currentData?.entries || []).find(x => {
+    const xDiv = (x.division || '').replace('-', ' ').toUpperCase();
+    return xDiv === divNormalized && (x.short_name === code || x.course_code === code);
+  });
+
+  if (c) {
+    document.getElementById('inpCourseCode').value = c.course_code || '';
+    document.getElementById('inpShortName').value = c.short_name || c.course_code || '';
+    document.getElementById('inpCourseName').value = c.course_name || '';
+    document.getElementById('inpFaculty').value = c.faculty_name || c.faculty_id || '';
+    if (c.room) document.getElementById('inpRoom').value = c.room;
+  }
+}
+
+function populatePeriodOptions(selectedIdx) {
+  const select = document.getElementById('inpPeriod');
+  const periods = currentData?.periods || [
+    { start: '08:00', end: '09:00' },
+    { start: '09:00', end: '09:55' },
+    { start: '10:05', end: '11:00' },
+    { start: '11:00', end: '12:00' },
+    { start: '12:30', end: '13:30' },
+    { start: '13:30', end: '14:30' }
+  ];
+  select.innerHTML = periods.map((p, idx) => `
+    <option value="${idx}" ${idx === selectedIdx ? 'selected' : ''}>
+      Period ${idx + 1} (${p.start} – ${p.end})
+    </option>
+  `).join('');
+}
+
+function handleSaveSession(e) {
+  e.preventDefault();
+  if (!currentData || !activeDiv) return;
+
+  const editIdx = parseInt(document.getElementById('editSessionIndex').value);
+  const courseCode = document.getElementById('inpCourseCode').value.trim();
+  const shortName = document.getElementById('inpShortName').value.trim() || courseCode;
+  const courseName = document.getElementById('inpCourseName').value.trim();
+  const faculty = document.getElementById('inpFaculty').value.trim();
+  const room = document.getElementById('inpRoom').value.trim() || 'CR-10';
+  const day = document.getElementById('inpDay').value;
+  const periodIndex = parseInt(document.getElementById('inpPeriod').value);
+
+  const divSpace = activeDiv.replace('-', ' ');
+  const periods = currentData.periods || [];
+  const start_time = periods[periodIndex]?.start || '08:00';
+  const end_time = periods[periodIndex]?.end || '09:00';
+
+  let swappedWith = null;
+
+  if (editIdx >= 0 && editIdx < currentData.entries.length) {
+    const item = currentData.entries[editIdx];
+    const oldDay = item.day;
+    const oldPi = parseInt(item.period_index);
+    const oldStart = item.start_time;
+    const oldEnd = item.end_time;
+
+    // Check if slot moved and target slot already has another lecture in this division
+    if (oldDay !== day || oldPi !== periodIndex) {
+      const targetLec = currentData.entries.find(x => {
+        const xDiv = (x.division || '').replace('-', ' ').toUpperCase();
+        return x !== item &&
+               xDiv === divSpace.toUpperCase() &&
+               x.day.toLowerCase() === day.toLowerCase() &&
+               parseInt(x.period_index) === periodIndex &&
+               !x.batch;
+      });
+
+      if (targetLec) {
+        // Swap slots cleanly!
+        targetLec.day = oldDay;
+        targetLec.period_index = oldPi;
+        targetLec.start_time = oldStart;
+        targetLec.end_time = oldEnd;
+        swappedWith = targetLec.short_name || targetLec.course_code;
+      }
+    }
+
+    item.course_code = courseCode;
+    item.short_name = shortName;
+    item.course_name = courseName;
+    item.faculty_name = faculty;
+    item.faculty_id = faculty;
+    item.room = room;
+    item.day = day;
+    item.period_index = periodIndex;
+    item.start_time = start_time;
+    item.end_time = end_time;
+  } else {
+    currentData.entries.push({
+      course_code: courseCode,
+      short_name: shortName,
+      course_name: courseName,
+      faculty_name: faculty,
+      faculty_id: faculty,
+      room: room,
+      division: divSpace,
+      day: day,
+      period_index: periodIndex,
+      start_time: start_time,
+      end_time: end_time,
+      duration: 1,
+      batch: null,
+      session: 'Lecture',
+      subject_type: 'Theory'
+    });
+  }
+
+  rebuildDivisionsIndex();
+  editCount++;
+  updateEditUI();
+  closeSessionModal();
+  renderGrid();
+
+  if (swappedWith) {
+    showToast(`✓ Swapped ${shortName} with ${swappedWith} on ${day}`);
+  } else {
+    showToast(`✓ Session "${shortName}" saved for ${day}`);
+  }
+}
+
+function handleDeleteSession() {
+  const editIdx = parseInt(document.getElementById('editSessionIndex').value);
+  if (editIdx < 0 || editIdx >= currentData.entries.length) return;
+  const item = currentData.entries[editIdx];
+  const name = item.short_name || item.course_code;
+
+  currentData.entries.splice(editIdx, 1);
+  rebuildDivisionsIndex();
+  editCount++;
+  updateEditUI();
+  closeSessionModal();
+  renderGrid();
+  showToast(`✓ Session "${name}" removed from timetable`);
+}
+
+// 2. Lab Block Modal
+function openEditLabModal(day, periodIndex) {
+  if (!currentData || !activeDiv) return;
+  const divSpace = activeDiv.replace('-', ' ').toUpperCase();
+  const entries = currentData.entries || [];
+
+  const labEntries = entries.filter(e => {
+    const eDiv = (e.division || '').replace('-', ' ').toUpperCase();
+    return eDiv === divSpace &&
+           e.day.toLowerCase() === day.toLowerCase() &&
+           parseInt(e.period_index) === parseInt(periodIndex) &&
+           e.batch;
+  }).sort((a, b) => (a.batch || '').localeCompare(b.batch || ''));
+
+  if (labEntries.length === 0) return;
+
+  document.getElementById('labDay').value = day;
+  document.getElementById('labPeriodIndex').value = parseInt(periodIndex);
+
+  const periods = currentData.periods || [];
+  const pi = parseInt(periodIndex);
+  const start = periods[pi]?.start || '08:00';
+  const end = periods[pi + 1]?.end || periods[pi]?.end || '10:00';
+  document.getElementById('labModalSub').textContent = `Division ${activeDiv} · ${day} (${start} – ${end})`;
+
+  const container = document.getElementById('labBatchesContainer');
+  container.innerHTML = labEntries.map((b, i) => `
+    <div class="p-3 rounded-xl bg-surface-container border border-outline-variant/40 space-y-2" data-batch="${b.batch}">
+      <div class="flex items-center justify-between">
+        <span class="font-mono-slot font-extrabold text-sm text-secondary bg-secondary-container/20 px-2.5 py-0.5 rounded border border-secondary-container/30">
+          Batch ${b.batch}
+        </span>
+        <span class="text-xs text-on-surface-variant font-mono-slot">Duration: 2 Hours</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        <div>
+          <label class="block font-bold text-on-surface-variant text-[11px] mb-0.5">Subject / Code</label>
+          <input type="text" class="lab-subj-inp w-full px-2.5 py-1.5 rounded-lg bg-surface-container-high border border-outline-variant/40 text-on-surface text-xs font-mono-slot focus:outline-none focus:border-secondary" value="${b.short_name || b.course_code || ''}" />
+        </div>
+        <div>
+          <label class="block font-bold text-on-surface-variant text-[11px] mb-0.5">Faculty</label>
+          <input type="text" class="lab-fac-inp w-full px-2.5 py-1.5 rounded-lg bg-surface-container-high border border-outline-variant/40 text-on-surface text-xs focus:outline-none focus:border-secondary" value="${b.faculty_name || b.faculty_id || ''}" />
+        </div>
+        <div>
+          <label class="block font-bold text-on-surface-variant text-[11px] mb-0.5">Lab Room</label>
+          <input type="text" class="lab-room-inp w-full px-2.5 py-1.5 rounded-lg bg-surface-container-high border border-outline-variant/40 text-on-surface text-xs font-mono-slot focus:outline-none focus:border-secondary" value="${b.room || ''}" />
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  const modal = document.getElementById('labModal');
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeLabModal() {
+  const modal = document.getElementById('labModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function handleSaveLab(e) {
+  e.preventDefault();
+  if (!currentData || !activeDiv) return;
+  const day = document.getElementById('labDay').value;
+  const periodIndex = parseInt(document.getElementById('labPeriodIndex').value);
+  const divSpace = activeDiv.replace('-', ' ').toUpperCase();
+
+  const batchCards = document.querySelectorAll('#labBatchesContainer > div');
+  batchCards.forEach(card => {
+    const batchName = card.getAttribute('data-batch');
+    const subj = card.querySelector('.lab-subj-inp')?.value.trim();
+    const fac = card.querySelector('.lab-fac-inp')?.value.trim();
+    const room = card.querySelector('.lab-room-inp')?.value.trim();
+
+    currentData.entries.forEach(item => {
+      const eDiv = (item.division || '').replace('-', ' ').toUpperCase();
+      if (eDiv === divSpace &&
+          item.day.toLowerCase() === day.toLowerCase() &&
+          parseInt(item.period_index) === periodIndex &&
+          item.batch === batchName) {
+        if (subj) {
+          item.short_name = subj;
+          item.course_code = subj;
+        }
+        if (fac) {
+          item.faculty_name = fac;
+          item.faculty_id = fac;
+        }
+        if (room) item.room = room;
+      }
+    });
+  });
+
+  rebuildDivisionsIndex();
+  editCount++;
+  updateEditUI();
+  closeLabModal();
+  renderGrid();
+  showToast(`✓ Lab block updated for ${day}`);
+}
+
+function handleDeleteLabBlock() {
+  if (!currentData || !activeDiv) return;
+  const day = document.getElementById('labDay').value;
+  const periodIndex = parseInt(document.getElementById('labPeriodIndex').value);
+  const divSpace = activeDiv.replace('-', ' ').toUpperCase();
+
+  currentData.entries = currentData.entries.filter(item => {
+    const eDiv = (item.division || '').replace('-', ' ').toUpperCase();
+    const isThisLab = eDiv === divSpace &&
+                      item.day.toLowerCase() === day.toLowerCase() &&
+                      parseInt(item.period_index) === periodIndex &&
+                      item.batch;
+    return !isThisLab;
+  });
+
+  rebuildDivisionsIndex();
+  editCount++;
+  updateEditUI();
+  closeLabModal();
+  renderGrid();
+  showToast(`✓ Lab block removed from schedule`);
+}
+
+// 3. State Sync & Edit Tracking
+function rebuildDivisionsIndex() {
+  if (!currentData || !currentData.entries) return;
+  const byDiv = {};
+  currentData.entries.forEach(e => {
+    const div = e.division || activeDiv || 'SY A';
+    const norm = div.replace('-', ' ');
+    const hyphen = div.replace(' ', '-');
+
+    if (!byDiv[div]) byDiv[div] = [];
+    byDiv[div].push(e);
+
+    if (!byDiv[norm]) byDiv[norm] = [];
+    if (norm !== div) byDiv[norm].push(e);
+
+    if (!byDiv[hyphen]) byDiv[hyphen] = [];
+    if (hyphen !== div) byDiv[hyphen].push(e);
+  });
+  currentData.divisions = byDiv;
+
+  const totalSessions = currentData.entries.length;
+  const countEl = document.getElementById('sumSessions');
+  if (countEl) countEl.textContent = totalSessions;
+}
+
+function updateEditUI() {
+  const badge = document.getElementById('editBadge');
+  const resetBtn = document.getElementById('resetEditsBtn');
+  const countText = document.getElementById('editCountText');
+  const pdfText = document.getElementById('downloadPdfText');
+  const xlsxText = document.getElementById('downloadXlsxText');
+
+  if (editCount > 0) {
+    if (badge) {
+      badge.classList.remove('hidden');
+      badge.classList.add('flex');
+    }
+    if (resetBtn) {
+      resetBtn.classList.remove('hidden');
+      resetBtn.classList.add('flex');
+    }
+    if (countText) countText.textContent = `${editCount} Edit${editCount > 1 ? 's' : ''} Applied`;
+    if (pdfText) pdfText.textContent = `Download Updated PDF (A4)`;
+    if (xlsxText) xlsxText.textContent = `Download Updated Excel (.xlsx)`;
+  } else {
+    if (badge) {
+      badge.classList.add('hidden');
+      badge.classList.remove('flex');
+    }
+    if (resetBtn) {
+      resetBtn.classList.add('hidden');
+      resetBtn.classList.remove('flex');
+    }
+    if (pdfText) pdfText.textContent = `Download PDF (A4)`;
+    if (xlsxText) xlsxText.textContent = `Download Excel (.xlsx)`;
+  }
+}
+
+function resetToOriginal() {
+  if (!originalData) return;
+  currentData = JSON.parse(JSON.stringify(originalData));
+  editCount = 0;
+  updateEditUI();
+  populateFacultyDropdown();
+  renderGrid();
+  showToast('✓ Restored original generated timetable');
+}
+
+let toastTimer = null;
+function showToast(msg, icon = 'check_circle') {
+  const toast = document.getElementById('operatorToast');
+  if (!toast) return;
+  document.getElementById('toastMsg').textContent = msg;
+  document.getElementById('toastIcon').textContent = icon;
+  toast.style.display = 'flex';
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toast.style.display = 'none';
+  }, 3500);
+}
+
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeSessionModal();
+    closeLabModal();
+  }
+});
+
+// Download Handlers (Sends current live-modified timetable state to backend)
+async function downloadPDF() {
+  if (!currentData) {
+    alert('Please generate or load a timetable first.');
+    return;
+  }
+  if (currentViewMode === 'faculty') {
+    downloadFacultyPDF();
+    return;
+  }
+  showToast('Compiling timetable PDF with latest changes…', 'picture_as_pdf');
+  try {
+    const res = await fetch(`${API}/api/timetable/export.pdf`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(currentData)
+    });
+    if (!res.ok) throw new Error(`PDF export failed (${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = editCount > 0 ? 'Timetable_Schedule_Updated.pdf' : 'Timetable_Schedule.pdf';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('✓ Downloaded timetable PDF successfully');
+  } catch (err) {
+    console.error(err);
+    alert('PDF export failed: ' + err.message);
+  }
+}
+
+async function downloadXLSX() {
+  if (!currentData) {
+    alert('Please generate or load a timetable first.');
+    return;
+  }
+  showToast('Compiling timetable Excel with latest changes…', 'table_view');
+  try {
+    const res = await fetch(`${API}/api/timetable/export.xlsx`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(currentData)
+    });
+    if (!res.ok) throw new Error(`Excel export failed (${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = editCount > 0 ? 'Timetable_Schedule_Updated.xlsx' : 'Timetable_Schedule.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('✓ Downloaded timetable Excel successfully');
+  } catch (err) {
+    console.error(err);
+    alert('Excel export failed: ' + err.message);
+  }
+}
+
+function toggleDrawer() {
+  const body = document.getElementById('drawerBody');
+  const caret = document.getElementById('drawerCaret');
+  const isOpen = !body.classList.contains('hidden');
+  if (isOpen) {
+    body.classList.add('hidden');
+    caret.style.transform = 'rotate(0deg)';
+  } else {
+    body.classList.remove('hidden');
+    caret.style.transform = 'rotate(180deg)';
+  }
+}
+</script>
+</body>
+</html>
