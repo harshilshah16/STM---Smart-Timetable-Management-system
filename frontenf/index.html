@@ -1000,7 +1000,16 @@ tr.dark-break-divider td {
 </div>
 
 <script>
-const API = (window.location.protocol === 'file:' || !window.location.port) ? 'http://localhost:8000' : '';
+const isLocalFile = window.location.protocol === 'file:';
+const isLiveServer = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
+  && ['5500', '5501', '5502'].includes(window.location.port);
+const API = (isLocalFile || isLiveServer) ? 'http://localhost:8000' : '';
+
+if (API) {
+  document.querySelectorAll('a[href^="/api/"]').forEach(link => {
+    link.setAttribute('href', `${API}${link.getAttribute('href')}`);
+  });
+}
 let currentFile = null;
 let currentData = null;
 let originalData = null;

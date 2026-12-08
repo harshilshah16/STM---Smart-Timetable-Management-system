@@ -1,5 +1,1 @@
-fastapi
-uvicorn
-openpyxl
-reportlab
-python-multipart
+-r backend/requirements.txt
